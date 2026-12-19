@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { SourceNotReadyError } from "../source-errors";
 import { KEYED_MIN_INTERVAL_MS, minIntervalFromEnv, quotaNearlyExhausted, ThreeXplClient, usableKey } from "./threexpl";
 
 describe("quotaNearlyExhausted", () => {
@@ -99,5 +100,35 @@ describe("request spacing", () => {
     }
     expect(calls).toHaveLength(4);
     for (let i = 1; i < calls.length; i++) expect(calls[i]! - calls[i - 1]!).toBeGreaterThanOrEqual(115);
+  });
+});
+
+describe("unprocessed blocks (3xpl at NU8)", () => {
+  // What 3xpl returned for every block after 3,684,206 from 16 December 2026.
+  const unprocessed = { data: { block: { block: 3684207, hash: null, time: null, events: { "zcash-main": null } } }, context: { code: 200 } };
+
+  async function withResponse<T>(body: unknown, run: (c: ThreeXplClient) => Promise<T>): Promise<T> {
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = (async () => new Response(JSON.stringify(body), { status: 200 })) as typeof fetch;
+    try {
+      return await run(new ThreeXplClient({ apiKey: "test-value-1", minIntervalMs: 0 }));
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  }
+
+  it("reports a listed block with no hash or time as not ready instead of an empty 1970 block", async () => {
+    await expect(withResponse(unprocessed, (c) => c.blockEvents(3684207))).rejects.toBeInstanceOf(SourceNotReadyError);
+    await expect(withResponse(unprocessed, (c) => c.blockHash(3684207))).rejects.toBeInstanceOf(SourceNotReadyError);
+  });
+
+  it("still returns processed blocks normally", async () => {
+    const processed = {
+      data: { block: { block: 3684206, hash: "00ab", time: "2026-12-16T21:55:02.000000Z" }, events: { "zcash-main": [] } },
+      context: { code: 200 },
+    };
+    const b = await withResponse(processed, (c) => c.blockEvents(3684206));
+    expect(b).toMatchObject({ height: 3684206, hash: "00ab", events: [] });
+    expect(await withResponse(processed, (c) => c.blockHash(3684206))).toBe("00ab");
   });
 });

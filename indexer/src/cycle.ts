@@ -6,6 +6,7 @@
 import type { DbHandle } from "./db/client";
 import {
   deleteFromHeight,
+  firstSuspectBlock,
   getMeta,
   lastBlocks,
   maxIndexedHeight,
@@ -19,6 +20,7 @@ import {
 } from "./db/store";
 import { describeError } from "./env";
 import { blockToRows, type BlockRows, type SourceBlock } from "./ingest";
+import { isSourceNotReady } from "./source-errors";
 import { WindowMemory } from "./memory";
 import { formatSnapshot, writeSnapshots, type SnapshotInfo } from "./snapshot";
 
@@ -59,6 +61,12 @@ export interface CycleResult {
   pruned: number;
   /** Blocks still between the indexed height and the tip after this cycle. */
   behind: number;
+  /**
+   * First block the source listed but has not processed yet, when this cycle
+   * stopped there. The collector then waits a full interval instead of
+   * catching up, because asking again sooner cannot help.
+   */
+  sourceStalledAt: number | null;
   /** The rebuilt public payload, or null when skipped or failed. */
   snapshot: SnapshotInfo | null;
   /** Why no snapshot was written this cycle (unchanged, or not due yet). */
@@ -91,10 +99,24 @@ export async function runCycle(opts: CycleOptions): Promise<CycleResult> {
         reorgFrom = Math.min(reorgFrom ?? b.height, b.height);
         continue;
       }
-      const actual = await opts.source.blockHash(b.height);
+      let actual: string;
+      try {
+        actual = await opts.source.blockHash(b.height);
+      } catch (err) {
+        // The source no longer has (or never had) this block processed: drop it
+        // and fetch it again later rather than failing every cycle.
+        if (!isSourceNotReady(err)) throw err;
+        reorgFrom = Math.min(reorgFrom ?? b.height, b.height);
+        continue;
+      }
       if (b.hash === null) hashFixes.push({ height: b.height, hash: actual });
       else if (b.hash !== actual) reorgFrom = Math.min(reorgFrom ?? b.height, b.height);
     }
+
+    // Blocks that cannot be real (stored from an unprocessed source block before
+    // that was detected) are rolled back too, however far below the tip they are.
+    const suspect = await firstSuspectBlock(db);
+    if (suspect !== null) reorgFrom = Math.min(reorgFrom ?? suspect, suspect);
 
     const stored = await maxIndexedHeight(db);
     let from: number;
@@ -105,7 +127,20 @@ export async function runCycle(opts: CycleOptions): Promise<CycleResult> {
     const to = Math.min(tip, from + maxBlocks - 1);
 
     const rows: BlockRows[] = [];
-    for (let h = from; h <= to; h++) rows.push(blockToRows(await opts.source.block(h)));
+    let sourceStalledAt: number | null = null;
+    for (let h = from; h <= to; h++) {
+      let block: SourceBlock;
+      try {
+        block = await opts.source.block(h);
+      } catch (err) {
+        if (!isSourceNotReady(err)) throw err;
+        sourceStalledAt = h;
+        break;
+      }
+      rows.push(blockToRows(block));
+    }
+    // Highest block actually held after this cycle.
+    const heldHeight = rows.length > 0 ? rows[rows.length - 1]!.block.height : reorgFrom !== null ? reorgFrom - 1 : stored;
 
     const lastPrune = await getMeta<string>(db, "last_prune_at");
     const pruneDue = !lastPrune || now().getTime() - new Date(lastPrune).getTime() >= pruneEveryMs;
@@ -146,7 +181,8 @@ export async function runCycle(opts: CycleOptions): Promise<CycleResult> {
         if (!memory.dirty) snapshotSkipped = "snapshot unchanged";
         else if (!due) snapshotSkipped = `snapshot due in ${Math.ceil((minMs - (now().getTime() - memory.lastSnapshotAt!)) / 60_000)} min`;
         else {
-          snapshot = await writeSnapshots(db, memory, now(), tip);
+          // Report the last block we really have, not a tip the source has only listed.
+          snapshot = await writeSnapshots(db, memory, now(), sourceStalledAt !== null ? (heldHeight ?? tip) : tip);
           await refreshAggregates(db, now(), snapshot.buckets.plan);
           memory.dirty = false;
           memory.lastSnapshotAt = now().getTime();
@@ -158,7 +194,7 @@ export async function runCycle(opts: CycleOptions): Promise<CycleResult> {
       }
     }
 
-    const indexedHeight = rows.length > 0 ? to : stored;
+    const indexedHeight = heldHeight;
     return {
       blocksAdded: result.written.blocks,
       eventsAdded: result.written.events,
@@ -168,6 +204,7 @@ export async function runCycle(opts: CycleOptions): Promise<CycleResult> {
       reorgFrom,
       pruned: result.pruned,
       behind: indexedHeight === null ? tip : Math.max(0, tip - indexedHeight),
+      sourceStalledAt,
       snapshot,
       snapshotSkipped,
       snapshotError,
@@ -187,6 +224,7 @@ export function formatCycle(r: CycleResult): string {
     `tip ${r.tipHeight}`,
   ];
   if (r.behind > 0) parts.push(`behind ${r.behind}`);
+  if (r.sourceStalledAt !== null) parts.push(`source has not processed block ${r.sourceStalledAt} yet, waiting`);
   if (r.reorgFrom !== null) parts.push(`reorg from ${r.reorgFrom}`);
   if (r.pruned > 0) parts.push(`pruned ${r.pruned} blocks`);
   if (r.snapshot) parts.push(formatSnapshot(r.snapshot));

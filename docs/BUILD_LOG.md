@@ -508,3 +508,35 @@ the rewrite: none of the real strings in `git log -p --all`, gitleaks clean
 over the full history, the HEAD tree byte-identical to before, and tests, type
 checks and the build pass. A full backup bundle of the old history was kept
 outside the repository.
+
+## 2026-12-19: Collector frozen at NU8, and the fix
+
+The public data stopped updating at 22:55 UTC on 16 December. From block
+3,684,207 (21:55 UTC, about five hours before NU8 activated at 3,685,000), 3xpl
+kept listing new Zcash blocks but returned them with a null hash, a null time
+and no events. The old client accepted those as real, empty blocks dated
+1970-01-01; on the next cycle the reorg check asked 3xpl for their hashes, got
+none, and every cycle after that failed.
+
+Fixes:
+
+- The 3xpl client now raises `SourceNotReadyError` for a listed but
+  unprocessed block, instead of inventing an empty one.
+- The cycle stops fetching at the first such block, reports it
+  (`sourceStalledAt`), and the collector waits a full interval rather than
+  retrying in a tight loop. The public snapshot reports the last block really
+  held, not the listed tip.
+- Stored blocks that cannot be real (an API block with no hash, or any block
+  dated before Zcash launched) are rolled back automatically, so the bad rows
+  written on 16 December are removed and refetched once 3xpl has them.
+- Transactions whose transparent side uses an address format this code does
+  not recognise, such as NU8's post-quantum (Bonsai) transparent addresses,
+  are now kept and counted as transparent instead of being dropped, which
+  would have made real crowds look smaller.
+- The check page says plainly when data is more than six hours old and that
+  later deposits are missing.
+
+Seven new tests reproduce the stall, the repair and the new address handling;
+they fail on the previous code and pass on this one. The data stays frozen
+until 3xpl processes the post-NU8 blocks; this change makes the collector
+recover on its own when it does.

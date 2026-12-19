@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classifyTx, isTransparentAddress, type RawTx } from "./turnstile";
+import { classifyTx, isTransparentAddress, isUnrecognisedRealAddress, type RawTx } from "./turnstile";
 
 // Synthetic addresses: valid checksums, made from hashes of fixed labels, not anyone's wallet.
 const T1 = "t1WZY9kwRXkj68wGA1m8twRf63DkmqZuQnJ";
@@ -124,6 +124,30 @@ describe("classifyTx", () => {
       amountZat: "5015000",
       transparentOutputs: [{ address: SCRIPT, addressType: "nonstandard-script", amountZat: "5000000" }],
     });
+  });
+
+  it("keeps a transaction whose transparent side uses an address format added later (NU8 Bonsai)", () => {
+    // Not a real address: a made-up bech32-looking string standing in for a format this code does not know.
+    const future = "tu1qexampleonlyqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq9";
+    const r = classifyTx({
+      txid: "f".repeat(64),
+      blockHeight: 3_690_000,
+      time: "2026-12-18T00:00:00.000Z",
+      effects: [
+        { address: future, effectZat: -500_015_000n },
+        { address: "ironwood-pool", effectZat: 500_000_000n },
+        { address: "the-void", effectZat: 15_000n },
+      ],
+    });
+    expect(r.class).toBe("turnstile");
+    expect(r.unknownAddresses).toEqual([]);
+    expect(r.events[0]).toMatchObject({ pool: "ironwood", direction: "in", amountZat: "500000000" });
+    expect(r.events[0]!.transparentInputs[0]).toMatchObject({ address: future, addressType: "transparent" });
+  });
+
+  it("tells pseudo-addresses from real ones", () => {
+    for (const pseudo of ["mystery-pool", "the-void", "lockbox", "script-00ff", "newpool"]) expect(isUnrecognisedRealAddress(pseudo)).toBe(false);
+    expect(isUnrecognisedRealAddress("tu1qexampleonlyqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq9")).toBe(true);
   });
 
   it("flags unknown pseudo-addresses instead of guessing", () => {

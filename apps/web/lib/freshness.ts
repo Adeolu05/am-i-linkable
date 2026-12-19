@@ -18,3 +18,18 @@ export function snapshotAge(generatedAt: string, now = Date.now()): string {
   if (hours < 48) return `${hours}h old`;
   return `${Math.floor(hours / 24)}d old`;
 }
+
+/** Past this age the data is described as paused, not merely stale. */
+export const PAUSED_MS = 6 * 3_600_000;
+
+/**
+ * A plain warning for data that stopped updating, or null while it is current.
+ * Checks still run against the deposits we have, so the warning says what is missing.
+ */
+export function pausedNotice(generatedAt: string, now = Date.now()): string | null {
+  const t = Date.parse(generatedAt);
+  if (!Number.isFinite(t) || now - t < PAUSED_MS) return null;
+  const d = new Date(t);
+  const when = `${d.getUTCDate()} ${d.toLocaleString("en-US", { month: "short", timeZone: "UTC" })}, ${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")} UTC`;
+  return `data paused since ${when}: no new blocks have come in since then. Deposits after that are not included, so recent crowds may look smaller than they are.`;
+}

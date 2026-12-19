@@ -6,6 +6,7 @@ import { createHash } from "node:crypto";
 import type { BlockSource } from "../cycle";
 import { describeError } from "../env";
 import type { SourceBlock } from "../ingest";
+import { SourceNotReadyError } from "../source-errors";
 import type { BalanceEffect, RawTx } from "../turnstile";
 
 const SANDBOX_BASE = "https://sandbox-api.3xpl.com";
@@ -75,6 +76,7 @@ export interface DumpInfo {
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
 
 /** True only when the server reports a remaining-requests value of 1 or less. A missing header means no quota. */
 export function quotaNearlyExhausted(header: string | null): boolean {
@@ -175,13 +177,14 @@ export class ThreeXplClient {
   /** Block hash only (one cheap request), for reorg checks. */
   async blockHash(height: number): Promise<string> {
     const r = await this.get<BlockResponse>(`/zcash/block/${height}?data=block&from=${MODULE}`);
-    if (!r.data.block?.hash) throw new Error(`3xpl: no block metadata for ${height}`);
+    if (!r.data.block) throw new Error(`3xpl: no block metadata for ${height}`);
+    if (!r.data.block.hash) throw new SourceNotReadyError(height);
     return r.data.block.hash;
   }
 
   async blockEvents(height: number): Promise<BlockEvents> {
     const events: ApiEvent[] = [];
-    let meta: { hash: string; time: string } | undefined;
+    let meta: { hash: string | null; time: string | null } | undefined;
     for (let page = 0; ; page++) {
       const data = page === 0 ? "block,events" : "events";
       const r = await this.get<BlockResponse>(
@@ -193,7 +196,8 @@ export class ThreeXplClient {
       if (batch.length < PAGE_LIMIT) break;
     }
     if (!meta) throw new Error(`3xpl: no block metadata for ${height}`);
-    return { height, ...meta, events };
+    if (!meta.hash || !meta.time || Number.isNaN(Date.parse(meta.time))) throw new SourceNotReadyError(height);
+    return { height, hash: meta.hash, time: meta.time, events };
   }
 
   /** Lists the available daily zcash-main dumps, oldest first. */

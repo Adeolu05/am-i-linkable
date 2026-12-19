@@ -25,6 +25,7 @@ import { Cmd, Cursor, Ln, Win } from "@/components/Term";
 import { clearHash, readAmountHash, takeHandedAmount, type HashIntent } from "@/lib/amountHash";
 import { requestCount, useRequestLog } from "@/lib/requestLog";
 import { freshness, useShields } from "@/lib/useShields";
+import { pausedNotice } from "@/lib/freshness";
 import { AsciiCrowdView } from "./AsciiCrowdView";
 import { crowdSummary } from "./asciiCrowd";
 import { Netlog } from "./Netlog";
@@ -167,6 +168,9 @@ export function CheckClient() {
                   </>
                 ) : null}{" "}
                 · {freshness(ready.generatedAt)}
+                {pausedNotice(ready.generatedAt) && (
+                  <span className="mt-1 block text-risk-medium">{pausedNotice(ready.generatedAt)}</span>
+                )}
               </span>
             )}
           </p>

@@ -2,7 +2,7 @@
 // Drizzle Postgres database (node-postgres in production, PGlite in tests).
 
 import { DEFAULT_MIN_BUCKET_SIZE, planBucketsFromCounts, type BucketPlan } from "@ail/core";
-import { count, desc, eq, gte, lt, max, sql } from "drizzle-orm";
+import { and, count, desc, eq, gte, isNull, lt, max, min, or, sql } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import type { BlockRows } from "../ingest";
 import { eventAddresses, indexedBlocks, meta, poolMigrations, turnstileEvents } from "./schema";
@@ -75,6 +75,23 @@ export async function lastBlocks(db: Db, n: number): Promise<{ height: number; h
     .from(indexedBlocks)
     .orderBy(desc(indexedBlocks.height))
     .limit(n);
+}
+
+/** Zcash mainnet launched on 28 October 2016; no real block is older. */
+export const ZCASH_GENESIS = new Date("2016-10-28T00:00:00Z");
+
+/**
+ * Lowest stored block that cannot be real: an API block without a hash, or any
+ * block dated before Zcash existed. Both are what an unprocessed 3xpl block
+ * turned into before SourceNotReadyError existed, so the collector rolls back
+ * from here and fetches them again once the source has them.
+ */
+export async function firstSuspectBlock(db: Db): Promise<number | null> {
+  const [r] = await db
+    .select({ h: min(indexedBlocks.height) })
+    .from(indexedBlocks)
+    .where(or(and(eq(indexedBlocks.source, "api"), isNull(indexedBlocks.hash)), lt(indexedBlocks.time, ZCASH_GENESIS)));
+  return r?.h ?? null;
 }
 
 /** Removes a block range and, through cascades, every event and migration in it. */

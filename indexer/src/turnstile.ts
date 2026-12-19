@@ -104,6 +104,19 @@ export function isTransparentAddress(address: string): boolean {
   return /^t[13][1-9A-HJ-NP-Za-km-z]{33}$/.test(address) || /^tex1[02-9ac-hj-np-z]+$/.test(address);
 }
 
+/**
+ * A real address in a format this code does not know yet, such as the
+ * post-quantum (Bonsai) transparent addresses NU8 added in December 2026.
+ * 3xpl's pseudo-addresses ("ironwood-pool", "the-void", "script-…") always
+ * contain a hyphen or no digit at all; real Zcash addresses never contain a
+ * hyphen and always contain a digit (t1/t3, or the "1" separating a bech32
+ * prefix). Counting such an address as transparent keeps its transaction in
+ * the data, where dropping it would make real crowds look smaller.
+ */
+export function isUnrecognisedRealAddress(address: string): boolean {
+  return !address.includes("-") && /\d/.test(address) && /^[0-9A-Za-z]{20,200}$/.test(address);
+}
+
 export function isNonstandardScript(address: string): boolean {
   return /^script-[0-9a-f]+$/.test(address);
 }
@@ -133,11 +146,12 @@ export function classifyTx(tx: RawTx): ClassifiedTx {
   for (const [address, amount] of net) {
     // Zero-value effects (e.g. data-only script outputs) carry nothing across a turnstile.
     if (amount === 0n) continue;
-    const addressType: TransparentAddressType | undefined = isTransparentAddress(address)
-      ? "transparent"
-      : isNonstandardScript(address)
-        ? "nonstandard-script"
-        : undefined;
+    const addressType: TransparentAddressType | undefined =
+      isTransparentAddress(address) || isUnrecognisedRealAddress(address)
+        ? "transparent"
+        : isNonstandardScript(address)
+          ? "nonstandard-script"
+          : undefined;
     if (addressType) {
       (amount < 0n ? inputs : outputs).push({ address, addressType, amountZat: abs(amount).toString() });
       continue;

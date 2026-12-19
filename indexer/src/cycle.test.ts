@@ -14,6 +14,7 @@ import { eq } from "drizzle-orm";
 import { buildShieldsSnapshot, etagFor, SHIELDS_SNAPSHOT_KEY, STATS_SNAPSHOT_KEY } from "./snapshot";
 import { getMeta, writeBlocks, type Db } from "./db/store";
 import { blockToRows, type SourceBlock } from "./ingest";
+import { SourceNotReadyError } from "./source-errors";
 
 // Synthetic addresses: valid checksums, made from hashes of fixed labels, not anyone's wallet.
 const T1 = "t1WZY9kwRXkj68wGA1m8twRf63DkmqZuQnJ";
@@ -24,6 +25,8 @@ const BLOCK_MS = 75_000;
 /** A fake chain: each block holds one unshield to T1 of (height) zat * 1000, from Ironwood. */
 class FakeChain implements BlockSource {
   blocks = new Map<number, { hash: string; txs: SourceBlock["txs"]; time: string }>();
+  /** Heights the source lists but has not processed (3xpl after NU8). */
+  notReady = new Set<number>();
   requests = 0;
   constructor(public tip: number) {
     for (let h = tip - 20; h <= tip; h++) this.put(h, "a");
@@ -55,12 +58,14 @@ class FakeChain implements BlockSource {
   }
   async block(height: number): Promise<SourceBlock> {
     this.requests++;
+    if (this.notReady.has(height)) throw new SourceNotReadyError(height);
     const b = this.blocks.get(height);
     if (!b) throw new Error(`no block ${height}`);
     return { height, hash: b.hash, time: b.time, source: "api", txs: b.txs };
   }
   async blockHash(height: number) {
     this.requests++;
+    if (this.notReady.has(height)) throw new SourceNotReadyError(height);
     const b = this.blocks.get(height);
     if (!b) throw new Error(`no block ${height}`);
     return b.hash;
@@ -180,6 +185,64 @@ describe("runCycle", () => {
     };
     await expect(runCycle({ source: chain, openDb: handle, now: () => NOW })).rejects.toThrow("source down");
     expect([opened, closed]).toEqual([1, 1]);
+  });
+});
+
+describe("a source that lists blocks before processing them (3xpl at NU8)", () => {
+  it("stops at the first unprocessed block, stores nothing for it and says it is waiting", async () => {
+    const chain = new FakeChain(1000);
+    await runCycle({ source: chain, openDb: handle, now: () => NOW, maxBlocksPerCycle: 5 });
+    chain.tip = 1010;
+    for (let h = 1001; h <= 1010; h++) chain.put(h, "a");
+    for (let h = 1003; h <= 1010; h++) chain.notReady.add(h);
+    const r = await runCycle({ source: chain, openDb: handle, now: () => NOW, maxBlocksPerCycle: 20 });
+    expect(r).toMatchObject({ blocksAdded: 2, indexedHeight: 1002, sourceStalledAt: 1003 });
+    expect(Math.max(...(await heights()))).toBe(1002);
+
+    // Still stalled: the next cycle succeeds and adds nothing (it used to fail every time).
+    const again = await runCycle({ source: chain, openDb: handle, now: () => NOW, maxBlocksPerCycle: 20 });
+    expect(again).toMatchObject({ blocksAdded: 0, reorgFrom: null, indexedHeight: 1002, sourceStalledAt: 1003 });
+
+    // The source catches up: everything is fetched with its real events.
+    chain.notReady.clear();
+    const caught = await runCycle({ source: chain, openDb: handle, now: () => NOW, maxBlocksPerCycle: 20 });
+    expect(caught).toMatchObject({ blocksAdded: 8, eventsAdded: 8, indexedHeight: 1010, sourceStalledAt: null, behind: 0 });
+  });
+
+  it("rolls back empty 1970-dated blocks left by the old code and refetches them once processed", async () => {
+    const chain = new FakeChain(1000);
+    await runCycle({ source: chain, openDb: handle, now: () => NOW, maxBlocksPerCycle: 5 });
+    // What the old client stored for unprocessed blocks: no hash, epoch time, no events.
+    const bogus = [];
+    for (let h = 1001; h <= 1030; h++) {
+      bogus.push(blockToRows({ height: h, hash: null, time: new Date(0).toISOString(), source: "api", txs: [] }));
+    }
+    await writeBlocks(db, bogus);
+    chain.tip = 1030;
+    for (let h = 1001; h <= 1030; h++) {
+      chain.put(h, "a");
+      chain.notReady.add(h);
+    }
+
+    const r = await runCycle({ source: chain, openDb: handle, now: () => NOW, maxBlocksPerCycle: 50 });
+    expect(r).toMatchObject({ reorgFrom: 1001, blocksAdded: 0, indexedHeight: 1000, sourceStalledAt: 1001 });
+    expect(Math.max(...(await heights()))).toBe(1000);
+
+    chain.notReady.clear();
+    const caught = await runCycle({ source: chain, openDb: handle, now: () => NOW, maxBlocksPerCycle: 50 });
+    expect(caught).toMatchObject({ blocksAdded: 30, eventsAdded: 30, indexedHeight: 1030, sourceStalledAt: null });
+    const times = await db.select({ t: indexedBlocks.time }).from(indexedBlocks);
+    expect(times.every((x) => x.t.getTime() > Date.parse("2016-10-28T00:00:00Z"))).toBe(true);
+  });
+
+  it("does not report a listed-but-unprocessed tip in the public snapshot", async () => {
+    const chain = new FakeChain(1000);
+    chain.notReady.add(1000);
+    const r = await runCycle({ source: chain, openDb: handle, now: () => NOW, maxBlocksPerCycle: 5 });
+    expect(r).toMatchObject({ indexedHeight: 999, sourceStalledAt: 1000 });
+    expect(r.snapshot).not.toBeNull();
+    const [row] = await db.select({ tip: snapshots.tipHeight }).from(snapshots).where(eq(snapshots.key, SHIELDS_SNAPSHOT_KEY));
+    expect(row!.tip).toBe(999);
   });
 });
 

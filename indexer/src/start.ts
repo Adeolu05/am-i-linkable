@@ -59,7 +59,8 @@ async function main() {
     try {
       const r = await runCycle({ source, openDb: () => openDb(databaseUrl), memory, snapshotMinMs: snapshotMinMinutes * 60_000 });
       console.log(formatCycle(r));
-      behind = r.behind;
+      // A stalled source cannot be caught up with: wait the normal interval.
+      behind = r.sourceStalledAt === null ? r.behind : 0;
     } catch (err) {
       console.error(`cycle failed: ${describeError(err)}`);
       if (once) process.exitCode = 1;
