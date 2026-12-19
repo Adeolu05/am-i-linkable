@@ -122,7 +122,8 @@ The production design keeps that small:
   when something changed. The bucket plan comes back as per-prefix counts, not
   hashes, and writes use no `RETURNING`.
 - Each web server instance checks a snapshot's ETag at most every 5 minutes
-  and downloads a body only when the ETag changes, in one encoding.
+  and downloads a body only when the ETag changes (the small brotli copy, unpacked
+  once). Responses are plain JSON; Next.js and Vercel compress them once.
 
 **Local runs against the production database count toward the same quota.**
 A collector start reads about 4–5 MB (the one-off window load); a backfill or

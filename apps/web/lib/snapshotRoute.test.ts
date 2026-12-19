@@ -4,7 +4,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { brotliCompressSync, brotliDecompressSync, gunzipSync, gzipSync } from "node:zlib";
+import { brotliCompressSync, gzipSync } from "node:zlib";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const db = {
@@ -54,18 +54,26 @@ afterEach(() => vi.restoreAllMocks());
 const settle = () => new Promise((r) => setTimeout(r, 0));
 
 describe("snapshot endpoint egress", () => {
-  it("downloads one body on a cold start and serves every encoding from it", async () => {
+  it("downloads one body on a cold start and answers every client from it", async () => {
     const GET = snapshotHandler("shields-v1");
-    const br = await GET(req({ "accept-encoding": "br, gzip" }));
-    expect(br.headers.get("content-encoding")).toBe("br");
-    expect(JSON.parse(brotliDecompressSync(Buffer.from(await br.arrayBuffer())).toString())).toEqual(JSON.parse(db.json.toString()));
-    const gz = await GET(req({ "accept-encoding": "gzip" }));
-    expect(gz.headers.get("content-encoding")).toBe("gzip");
-    expect(gunzipSync(Buffer.from(await gz.arrayBuffer())).equals(db.json)).toBe(true);
-    const plain = await GET(req());
-    expect(Buffer.from(await plain.arrayBuffer()).equals(db.json)).toBe(true);
+    for (const ae of ["br, gzip", "gzip", undefined]) {
+      const r = await GET(req(ae ? { "accept-encoding": ae } : {}));
+      expect(Buffer.from(await r.arrayBuffer()).equals(db.json)).toBe(true);
+    }
     expect(db.queries).toHaveLength(1);
     expect(db.bodyDownloads).toBe(1);
+  });
+
+  it("sends plain JSON with no Content-Encoding, whatever the client accepts (Next.js 16.4.5+ outage, 19 Dec 2026)", async () => {
+    // Next.js now drops a handler's Content-Encoding and compresses the body
+    // itself, so a pre-compressed body would reach browsers compressed twice.
+    const GET = snapshotHandler("shields-v1");
+    for (const ae of ["br", "gzip", "br, gzip, deflate", ""]) {
+      const r = await GET(req({ "accept-encoding": ae }));
+      expect(r.headers.get("content-encoding"), ae).toBeNull();
+      expect(r.headers.get("content-type")).toBe("application/json; charset=utf-8");
+      expect(JSON.parse(Buffer.from(await r.arrayBuffer()).toString())).toEqual(JSON.parse(db.json.toString()));
+    }
   });
 
   it("shares one download between concurrent first requests", async () => {
@@ -121,7 +129,7 @@ describe("snapshot endpoint egress", () => {
       process.env.SNAPSHOT_FIXTURES_DIR = dir;
       const GET = snapshotHandler("stats-v1");
       const r = await GET(req({ "accept-encoding": "gzip" }));
-      expect(gunzipSync(Buffer.from(await r.arrayBuffer())).toString()).toBe('{"v":1}');
+      expect(Buffer.from(await r.arrayBuffer()).toString()).toBe('{"v":1}');
       expect(db.queries).toHaveLength(0);
     } finally {
       rmSync(dir, { recursive: true, force: true });

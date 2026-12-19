@@ -199,9 +199,12 @@ describe("a source that lists blocks before processing them (3xpl at NU8)", () =
     expect(r).toMatchObject({ blocksAdded: 2, indexedHeight: 1002, sourceStalledAt: 1003 });
     expect(Math.max(...(await heights()))).toBe(1002);
 
-    // Still stalled: the next cycle succeeds and adds nothing (it used to fail every time).
-    const again = await runCycle({ source: chain, openDb: handle, now: () => NOW, maxBlocksPerCycle: 20 });
-    expect(again).toMatchObject({ blocksAdded: 0, reorgFrom: null, indexedHeight: 1002, sourceStalledAt: 1003 });
+    // Still stalled: the next cycle succeeds and adds nothing (it used to fail every time),
+    // and it leaves the snapshot alone so its age keeps showing when data last moved.
+    const later = new Date(NOW.getTime() + 2 * 3_600_000);
+    const again = await runCycle({ source: chain, openDb: handle, now: () => later, maxBlocksPerCycle: 20, snapshotMinMs: 0 });
+    expect(again).toMatchObject({ blocksAdded: 0, reorgFrom: null, indexedHeight: 1002, sourceStalledAt: 1003, snapshot: null });
+    expect(again.snapshotSkipped).toBe("source stalled, snapshot kept");
 
     // The source catches up: everything is fetched with its real events.
     chain.notReady.clear();

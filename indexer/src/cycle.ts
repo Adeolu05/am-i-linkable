@@ -179,6 +179,11 @@ export async function runCycle(opts: CycleOptions): Promise<CycleResult> {
         const minMs = opts.snapshotMinMs ?? 30 * 60_000;
         const due = memory.lastSnapshotAt === null || now().getTime() - memory.lastSnapshotAt >= minMs;
         if (!memory.dirty) snapshotSkipped = "snapshot unchanged";
+        // Nothing new arrived because the source is stalled: keep the old snapshot,
+        // so its generatedAt still says when the data last moved. Rewriting it here
+        // only aged old deposits out and made a frozen feed look freshly updated
+        // (seen 19 Dec 2026), which hid the pause from the site and the health check.
+        else if (sourceStalledAt !== null && rows.length === 0 && reorgFrom === null) snapshotSkipped = "source stalled, snapshot kept";
         else if (!due) snapshotSkipped = `snapshot due in ${Math.ceil((minMs - (now().getTime() - memory.lastSnapshotAt!)) / 60_000)} min`;
         else {
           // Report the last block we really have, not a tip the source has only listed.

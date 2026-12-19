@@ -540,3 +540,18 @@ Seven new tests reproduce the stall, the repair and the new address handling;
 they fail on the previous code and pass on this one. The data stays frozen
 until 3xpl processes the post-NU8 blocks; this change makes the collector
 recover on its own when it does.
+
+## 2026-12-19: API unreadable after the Next.js 16.4.6 upgrade, and the fix
+
+Upgrading Next.js from 16.4.3 to 16.4.6 (to clear security advisories) broke
+every data endpoint. The snapshot routes sent pre-compressed brotli or gzip
+bodies with their own `Content-Encoding` header. Next.js 16.4.5 started
+dropping that header from route handler responses (GHSA-pc58-hwjq-p385) and
+16.4.6 compresses route responses itself, so browsers received the body
+compressed twice under one header and could not parse it. The check page and
+ZecHub's Linkability tab could not load data until this was fixed.
+
+The routes now always send plain JSON and leave compression to Next.js and
+Vercel. Database egress is unchanged: the route still downloads the small
+brotli copy once per snapshot and unpacks it in memory. A regression test
+checks that no response carries a `Content-Encoding` header.

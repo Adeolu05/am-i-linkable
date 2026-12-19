@@ -6,8 +6,14 @@
 //
 // Database egress is kept to a minimum: each server instance asks for the
 // snapshot's ETag at most once every 5 minutes (a few bytes), and downloads a
-// body only when the ETag changes, in one encoding. Other encodings are made
-// locally from that copy.
+// body only when the ETag changes, as the small brotli copy, which it unpacks
+// once and keeps.
+//
+// The response itself is always plain JSON with no Content-Encoding: Next.js
+// 16.4.5+ drops a route handler's Content-Encoding header (GHSA-pc58-hwjq-p385)
+// and 16.4.6 compresses route responses itself, so a pre-compressed body
+// reached browsers compressed twice and unreadable (19 Dec 2026). Next.js and
+// Vercel compress the plain body once, for whatever the browser accepts.
 //
 // Local development: set SNAPSHOT_FIXTURES_DIR to a folder holding
 // <key>.json files (see `pnpm --filter indexer export-fixtures`) and the
@@ -40,13 +46,6 @@ interface State {
   bodies: Partial<Record<Encoding, Buffer>>;
   /** In-flight work per encoding, so concurrent requests share one download. */
   pending: Partial<Record<Encoding, Promise<Buffer>>>;
-}
-
-function accepts(header: string | null, encoding: string): boolean {
-  return (header ?? "").split(",").some((p) => {
-    const [name, ...params] = p.trim().split(";");
-    return name === encoding && !params.some((x) => x.trim() === "q=0");
-  });
 }
 
 const errorJson = (text: string, status: number) =>
@@ -162,17 +161,6 @@ export function snapshotHandler(snapshotKey: string, opts: { onMissing?: () => R
     return s.pending[encoding]!;
   }
 
-  /** Prefer an encoding that is already in memory; otherwise the smallest the client accepts. */
-  function choose(s: State, ae: string | null): Encoding {
-    const br = accepts(ae, "br");
-    const gz = accepts(ae, "gzip");
-    if (br && s.bodies.br) return "br";
-    if (gz && s.bodies.gzip) return "gzip";
-    if (br && s.hasBr) return "br";
-    if (gz) return "gzip";
-    return "identity";
-  }
-
   let parsed: { etag: string; value: unknown } | undefined;
   async function json<T>(): Promise<T> {
     const s = await current("br");
@@ -184,10 +172,9 @@ export function snapshotHandler(snapshotKey: string, opts: { onMissing?: () => R
     // Identical for everyone: refuse parameters (they would also bypass caches).
     if (new URL(request.url).search !== "") return errorJson(`{"error":"This endpoint takes no parameters."}`, 400);
 
-    const ae = request.headers.get("accept-encoding");
     let s: State;
     try {
-      s = await current(accepts(ae, "br") ? "br" : "gzip");
+      s = await current("br");
     } catch (err) {
       if (err instanceof MissingSnapshot && opts.onMissing) return opts.onMissing();
       return errorJson(`{"error":"Data is temporarily unavailable."}`, 503);
@@ -199,27 +186,20 @@ export function snapshotHandler(snapshotKey: string, opts: { onMissing?: () => R
       return new Response(null, { status: 304, headers: common });
     }
 
-    let encoding = choose(s, ae);
     let body: Buffer;
     try {
-      body = await bodyFor(s, encoding);
+      body = await bodyFor(s, "identity");
     } catch {
       // The snapshot was replaced between the ETag check and the read: re-check once.
       try {
         s = await check();
-        encoding = choose(s, ae);
-        body = await bodyFor(s, encoding);
+        body = await bodyFor(s, "identity");
       } catch {
         return errorJson(`{"error":"Data is temporarily unavailable."}`, 503);
       }
     }
-    const headers: Record<string, string> = {
-      ...common,
-      ETag: s.etag,
-      "Content-Type": "application/json; charset=utf-8",
-      "Content-Length": String(body.length),
-    };
-    if (encoding !== "identity") headers["Content-Encoding"] = encoding;
+    // Plain JSON, never a Content-Encoding header: see the note at the top of this file.
+    const headers: Record<string, string> = { ...common, ETag: s.etag, "Content-Type": "application/json; charset=utf-8" };
     return new Response(new Uint8Array(body), { status: 200, headers });
   }
 
