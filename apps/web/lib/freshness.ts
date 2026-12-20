@@ -31,5 +31,5 @@ export function pausedNotice(generatedAt: string, now = Date.now()): string | nu
   if (!Number.isFinite(t) || now - t < PAUSED_MS) return null;
   const d = new Date(t);
   const when = `${d.getUTCDate()} ${d.toLocaleString("en-US", { month: "short", timeZone: "UTC" })}, ${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")} UTC`;
-  return `data paused since ${when}: no new blocks have come in since then. Deposits after that are not included, so recent crowds may look smaller than they are.`;
+  return `Data paused since ${when}: no new blocks have come in since then. Deposits after that are not included, so recent crowds may look smaller than they are.`;
 }

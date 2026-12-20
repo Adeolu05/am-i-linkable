@@ -32,14 +32,17 @@ export function HomePrompt() {
           router.push("/check");
         }}
       />
-      <div className="mt-3.5 flex flex-wrap gap-2 text-xs">
-        <Link href={exampleHref("risky")} prefetch={false} className="rounded border border-line px-2.5 py-1.5 text-ink-muted hover:border-line-strong hover:text-ink">
-          try: <b className="font-medium text-ink">risky example</b>
+      <p className="mt-3 text-sm text-ink-muted">
+        Or try{" "}
+        <Link href={exampleHref("risky")} prefetch={false} className="lnk text-ink">
+          a risky example
+        </Link>{" "}
+        or{" "}
+        <Link href={exampleHref("common")} prefetch={false} className="lnk text-ink">
+          a common amount
         </Link>
-        <Link href={exampleHref("common")} prefetch={false} className="rounded border border-line px-2.5 py-1.5 text-ink-muted hover:border-line-strong hover:text-ink">
-          try: <b className="font-medium text-ink">common amount</b>
-        </Link>
-      </div>
+        .
+      </p>
     </div>
   );
 }

@@ -1,7 +1,9 @@
 "use client";
 
-// "> [ input ] UNIT [run →]". Typing is local; the parent decides what "run" does
-// (home hands an amount to /check in memory, /check and /linked run in place). Anything passed as children sits inside the form, under the prompt.
+// The input form: a label, a field with its unit, and a Check button. Typing is
+// local; the parent decides what checking does (home hands an amount to /check
+// in memory, /check and /linked run in place). Anything passed as children sits
+// inside the form, under the field.
 
 import { useId, type ReactNode } from "react";
 
@@ -40,30 +42,29 @@ export function Prompt({
         onSubmit();
       }}
     >
-      <label htmlFor={inputId} className="up mb-2.5 block">
+      <label htmlFor={inputId} className="mb-2 block text-[15px] font-semibold">
         {label}
       </label>
-      <div className="flex max-w-[600px] flex-wrap items-center gap-x-2.5 gap-y-3 rounded-md border border-line-strong bg-panel px-4 py-3 focus-within:border-accent">
-        <span className="text-accent" aria-hidden="true">
-          &gt;
-        </span>
-        <input
-          id={inputId}
-          inputMode={mode === "amount" ? "decimal" : "text"}
-          autoComplete="off"
-          autoCapitalize="off"
-          autoCorrect="off"
-          spellCheck={false}
-          placeholder={placeholder}
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={error ? errorId : undefined}
-          className={`min-w-0 flex-1 bg-transparent font-medium text-ink outline-none placeholder:text-ink-muted ${mode === "amount" ? "basis-40 text-lg" : "basis-56 text-[15px]"}`}
-        />
-        {unit && <span className="text-xs tracking-[0.12em] text-ink-muted">{unit}</span>}
-        <button type="submit" disabled={disabled} className="btn btn-fill btn-sm max-[480px]:w-full">
-          run <span className="ar">→</span>
+      <div className="flex max-w-[600px] flex-wrap items-stretch gap-2.5">
+        <div className="flex min-w-0 flex-1 basis-56 items-center gap-2 rounded-[4px] border border-line-strong bg-sheet px-3.5 focus-within:border-ink focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent">
+          <input
+            id={inputId}
+            inputMode={mode === "amount" ? "decimal" : "text"}
+            autoComplete="off"
+            autoCapitalize="off"
+            autoCorrect="off"
+            spellCheck={false}
+            placeholder={placeholder}
+            value={value}
+            onChange={(e) => onChange(e.target.value)}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? errorId : undefined}
+            className={`min-w-0 flex-1 bg-transparent py-2.5 focus-visible:outline-none text-ink outline-none placeholder:text-ink-muted ${mode === "amount" ? "text-xl font-medium" : "font-mono text-[15px]"}`}
+          />
+          {unit && <span className="text-[15px] font-medium text-ink-muted">{unit}</span>}
+        </div>
+        <button type="submit" disabled={disabled} className="btn btn-fill max-[480px]:w-full">
+          Check
         </button>
       </div>
       {error && (

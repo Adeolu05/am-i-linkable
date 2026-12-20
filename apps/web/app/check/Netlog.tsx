@@ -1,14 +1,14 @@
 "use client";
 
-// The privacy receipt, as a network log: every request this page made, from the
+// The privacy receipt: every request this page made, from the
 // browser's own record, and how many came after the last check.
 // - On /check (subject "amount") a check should add none; any request after it
-//   is shown in coral, not hidden.
+//   is shown in red, not hidden.
 // - On /linked (subject "address") a check adds the bucket download; `summary`
 //   says exactly what it sent.
 
 import { useEffect, useState } from "react";
-import { Win } from "@/components/Term";
+import { Panel } from "@/components/Panel";
 import { formatBytes, useRequestLog } from "@/lib/requestLog";
 
 const COLLAPSE_OVER = 6;
@@ -39,22 +39,25 @@ export function Netlog({
   const others = entries.filter((e) => !e.sameOrigin);
   const since = baseline === null ? null : Math.max(0, entries.length - baseline);
   const expectNone = subject === "amount";
-  const sinceTone = since === null ? "text-ink-muted" : expectNone ? (since > 0 ? "text-risk-high" : "text-accent") : "text-ink";
+  const sinceTone = since === null ? "text-ink-muted" : expectNone ? (since > 0 ? "text-risk-high" : "text-risk-low") : "text-ink";
   const collapsed = !all && entries.length > COLLAPSE_OVER;
   const rows = collapsed ? entries.slice(0, SHOW_WHEN_COLLAPSED) : entries;
 
   return (
-    <Win title="netlog — privacy receipt" status={since === null ? "no check yet" : `since check: ${since}`} statusClassName={sinceTone} aria-labelledby="receipt">
-      <div className="px-3.5 pb-3.5 pt-3 text-[11.5px] leading-[1.75]">
-        <h2 id="receipt" className="sr-only">
-          Privacy receipt
-        </h2>
+    <Panel
+      title={<span id="receipt">Privacy receipt</span>}
+      status={since === null ? "No check yet" : `Since check: ${since}`}
+      statusClassName={since === null ? "text-ink-muted" : `font-semibold ${sinceTone}`}
+      aria-labelledby="receipt"
+    >
+      <div className="px-5 pb-5 pt-4 text-sm">
         {summary && (
-          <p className="mb-3 border-l-2 border-accent bg-panel px-3 py-2 text-[12.5px] leading-relaxed text-ink" aria-live="polite">
+          <p className="mb-4 border-l-2 border-accent bg-panel px-3 py-2 leading-relaxed text-ink" aria-live="polite">
             {summary}
           </p>
         )}
-        <ul aria-label="Every request this page made">
+        <p className="label mb-1.5">Every request this page made</p>
+        <ul aria-label="Every request this page made" className="font-mono text-[12px] leading-[1.8]">
           {rows.map((e, i) => (
             <li key={`${e.url}-${i}`} className={`grid grid-cols-[44px_minmax(0,1fr)_auto] gap-2.5 ${e.sameOrigin ? "text-ink-muted" : "text-risk-high"}`}>
               <span>{e.kind}</span>
@@ -66,38 +69,38 @@ export function Netlog({
           ))}
         </ul>
         {collapsed && (
-          <p className="text-ink-muted">
-            … {entries.length - SHOW_WHEN_COLLAPSED} more, {others.length === 0 ? "all same origin" : `${others.length} to other sites`} ·{" "}
-            <button type="button" className="lnk text-accent" onClick={() => setAll(true)}>
-              show all
+          <p className="mt-1 text-ink-muted">
+            {entries.length - SHOW_WHEN_COLLAPSED} more, {others.length === 0 ? "all same origin" : `${others.length} to other sites`}.{" "}
+            <button type="button" className="lnk text-ink" onClick={() => setAll(true)}>
+              Show all
             </button>
           </p>
         )}
-        <div className="my-2 border-t border-dashed border-line-strong" />
-        <p className="flex justify-between gap-3">
-          <span className="min-w-0 truncate">
-            {entries.length} requests · {others.length === 0 ? `all to ${host}` : `${entries.length - others.length} to ${host}`}
-          </span>
-          <span className={others.length === 0 ? "text-risk-low" : "text-risk-high"}>{others.length} elsewhere</span>
-        </p>
-        {checksRun > 0 && since !== null && (
-          <p className="mt-1 flex justify-between gap-3">
-            <span className="min-w-0 truncate">
-              check #{checksRun}
-              {lastLabel ? ` · ${lastLabel}` : ""}
-            </span>
-            <span className={sinceTone}>
-              +{since} request{since === 1 ? "" : "s"}
-              {expectNone && since === 0 ? " ✓" : ""}
-            </span>
-          </p>
-        )}
-        <p className="mt-3 text-[12px] leading-relaxed text-ink-muted">
+        <dl className="mt-4 space-y-1.5 border-t border-line pt-3">
+          <div className="flex justify-between gap-3">
+            <dt className="min-w-0 truncate">
+              {entries.length} requests, {others.length === 0 ? `all to ${host}` : `${entries.length - others.length} to ${host}`}
+            </dt>
+            <dd className={`shrink-0 font-semibold ${others.length === 0 ? "text-risk-low" : "text-risk-high"}`}>{others.length} elsewhere</dd>
+          </div>
+          {checksRun > 0 && since !== null && (
+            <div className="flex justify-between gap-3">
+              <dt className="min-w-0 truncate">
+                Check {checksRun}
+                {lastLabel ? `: ${lastLabel}` : ""}
+              </dt>
+              <dd className={`shrink-0 font-semibold ${sinceTone}`}>
+                +{since} request{since === 1 ? "" : "s"}
+              </dd>
+            </div>
+          )}
+        </dl>
+        <p className="mt-4 leading-relaxed text-ink-muted">
           <strong className="font-semibold text-ink">Your {subject} never left your device.</strong> This list is your
           browser&rsquo;s own record of the page&rsquo;s requests.{" "}
           {expectNone ? "Checking adds none." : "A check adds only the bucket download described above."}
         </p>
       </div>
-    </Win>
+    </Panel>
   );
 }

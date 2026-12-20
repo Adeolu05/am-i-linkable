@@ -21,23 +21,22 @@ import {
 } from "@ail/core";
 import { useEffect, useRef, useState } from "react";
 import { Prompt } from "@/components/Prompt";
-import { Cmd, Cursor, Ln, Win } from "@/components/Term";
+import { Panel } from "@/components/Panel";
 import { clearHash, readAmountHash, takeHandedAmount, type HashIntent } from "@/lib/amountHash";
 import { requestCount, useRequestLog } from "@/lib/requestLog";
 import { freshness, useShields } from "@/lib/useShields";
 import { pausedNotice } from "@/lib/freshness";
-import { AsciiCrowdView } from "./AsciiCrowdView";
 import { crowdSummary } from "./asciiCrowd";
+import { CrowdChart } from "./CrowdChart";
 import { Netlog } from "./Netlog";
 
 type Shown = { result: CheckResult; amount: string; at: number; key: number };
 
-const RISK: Record<Risk, { label: string; text: string }> = {
-  high: { label: "HIGH RISK", text: "text-risk-high" },
-  medium: { label: "MEDIUM RISK", text: "text-risk-medium" },
-  low: { label: "LOW RISK", text: "text-risk-low" },
+const RISK: Record<Risk, { label: string; text: string; border: string; cells: number }> = {
+  high: { label: "High risk", text: "text-risk-high", border: "border-risk-high", cells: 3 },
+  medium: { label: "Medium risk", text: "text-risk-medium", border: "border-risk-medium", cells: 2 },
+  low: { label: "Low risk", text: "text-risk-low", border: "border-risk-low", cells: 1 },
 };
-const BARS: Record<Risk, string> = { high: "███", medium: "██░", low: "█░░" };
 
 const POOL: Record<string, string> = { sprout: "Sprout", sapling: "Sapling", orchard: "Orchard", ironwood: "Ironwood" };
 
@@ -133,47 +132,44 @@ export function CheckClient() {
   }, [intent, ready]);
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_23rem] lg:items-start">
-      <div className="min-w-0 space-y-6">
-        <div className="space-y-3.5">
+    <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
+      <div className="min-w-0 space-y-8">
+        <div className="space-y-3">
           <Prompt label="Amount you plan to withdraw" placeholder="2.5" unit="ZEC" value={input} onChange={setInput} onSubmit={() => run(input)} error={error} disabled={!ready} />
-          <div className="flex flex-wrap gap-2 text-xs">
-            {(["risky", "common"] as const).map((k) => (
-              <button
-                key={k}
-                type="button"
-                onClick={() => tryExample(k)}
-                disabled={!ready}
-                className="rounded border border-line px-2.5 py-1.5 text-ink-muted hover:border-line-strong hover:text-ink disabled:opacity-40"
-              >
-                try: <b className="font-medium text-ink">{k === "risky" ? "risky example" : "common amount"}</b>
-              </button>
-            ))}
-          </div>
-          <p className="flex items-center gap-2.5 text-xs text-ink-muted" role="status">
+          <p className="text-sm text-ink-muted">
+            Or try{" "}
+            <button type="button" onClick={() => tryExample("risky")} disabled={!ready} className="lnk text-ink disabled:opacity-40">
+              a risky example
+            </button>{" "}
+            or{" "}
+            <button type="button" onClick={() => tryExample("common")} disabled={!ready} className="lnk text-ink disabled:opacity-40">
+              a common amount
+            </button>
+            .
+          </p>
+          <div className="text-sm text-ink-muted" role="status">
             {data.status === "loading" && (
+              <p className="flex items-center gap-2.5">
+                <span className="inline-block h-3 w-3 rounded-full border-2 border-line-strong border-t-ink motion-safe:animate-[spin_0.9s_linear_infinite]" aria-hidden="true" />
+                Downloading 30 days of deposits…
+              </p>
+            )}
+            {data.status === "error" && <p className="text-risk-high">Deposits could not be loaded. Try again later.</p>}
+            {ready && (
               <>
-                <span className="inline-block h-2.5 w-2.5 border border-accent motion-safe:animate-[spin_1.1s_linear_infinite]" aria-hidden="true" />
-                downloading 30 days of deposits …
+                <p>
+                  <b className="font-semibold text-ink">{ready.index.size.toLocaleString("en-US")}</b> deposits loaded
+                  {ready.tipHeight ? (
+                    <>
+                      , up to block <b className="font-semibold text-ink">{ready.tipHeight.toLocaleString("en-US")}</b>
+                    </>
+                  ) : null}
+                  , {freshness(ready.generatedAt)}.
+                </p>
+                {pausedNotice(ready.generatedAt) && <p className="mt-2 border-l-2 border-risk-medium pl-3 text-risk-medium">{pausedNotice(ready.generatedAt)}</p>}
               </>
             )}
-            {data.status === "error" && <span className="text-risk-high">deposits could not be loaded. try again later.</span>}
-            {ready && (
-              <span>
-                <b className="font-medium text-ink">{ready.index.size.toLocaleString("en-US")}</b> deposits loaded
-                {ready.tipHeight ? (
-                  <>
-                    {" "}
-                    · block <b className="font-medium text-ink">{ready.tipHeight.toLocaleString("en-US")}</b>
-                  </>
-                ) : null}{" "}
-                · {freshness(ready.generatedAt)}
-                {pausedNotice(ready.generatedAt) && (
-                  <span className="mt-1 block text-risk-medium">{pausedNotice(ready.generatedAt)}</span>
-                )}
-              </span>
-            )}
-          </p>
+          </div>
         </div>
 
         <div ref={resultRef} tabIndex={-1} aria-live="polite" className="scroll-mt-6 outline-none">
@@ -197,6 +193,15 @@ export function CheckClient() {
   );
 }
 
+function Fact({ label, children, tone = "text-ink" }: { label: string; children: React.ReactNode; tone?: string }) {
+  return (
+    <div>
+      <dt className="label">{label}</dt>
+      <dd className={`serif mt-1 text-[26px] leading-tight ${tone}`}>{children}</dd>
+    </div>
+  );
+}
+
 function Result({
   shown,
   index,
@@ -214,22 +219,19 @@ function Result({
 }) {
   const { result, amount } = shown;
   const sinceBad = since !== null && since > 0;
-  const win = (children: React.ReactNode) => (
-    <Win title="check — local" status={`requests since check: ${since ?? 0}`} statusClassName={sinceBad ? "text-risk-high" : "text-accent"} aria-label="Result">
-      <div className="term">{children}</div>
-    </Win>
+  const panel = (children: React.ReactNode) => (
+    <Panel
+      title={`Result for ${amount} ZEC`}
+      status={`Requests since check: ${since ?? 0}`}
+      statusClassName={sinceBad ? "font-semibold text-risk-high" : "text-ink-muted"}
+      aria-label="Result"
+    >
+      {children}
+    </Panel>
   );
 
   if (result.kind !== "result") {
-    return win(
-      <>
-        <Cmd i={0}>{`check ${amount} --withdraw`}</Cmd>
-        <Ln i={1} className="text-ink-muted">{`  ${result.message}`}</Ln>
-        <Ln i={2}>
-          <span className="text-accent">$</span> <Cursor />
-        </Ln>
-      </>,
-    );
+    return panel(<p className="px-5 py-5 text-ink-muted">{result.message}</p>);
   }
 
   const style = RISK[result.risk];
@@ -237,104 +239,95 @@ function Result({
   const crowd = crowdAround(index, result.amountZat, shown.at);
   const { wait, commonAmounts, split } = result.suggestions;
   const firstBetter = wait?.find((w) => w.risk !== result.risk);
-  const lines = result.reasons.length;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-10">
       {note && <p className="text-sm text-ink-muted">{note}</p>}
-      {win(
+      {panel(
         <>
-          <Cmd i={0}>{`check ${amount} --withdraw`}</Cmd>
-          <Ln i={1} className="text-ink-muted">
-            {"  deposits loaded   "}
-            <span className="text-ink">{loaded.toLocaleString("en-US")}</span>
-            {"  (30 days, same file for everyone)"}
-          </Ln>
-          <Ln i={2} className="text-ink-muted">
-            {"  match zone        "}
-            <span className="text-ink">{`${amount} … ${formatZec(result.amountZat + FEE_BAND_ZAT)} ZEC`}</span>
-          </Ln>
-          <Ln i={3} className="py-1">
-            <span className={`verdict-tag ${style.text}`}>{style.label}</span>
-            <span className="text-ink">{`  ${verdict(result)}`}</span>
-          </Ln>
-          <Ln i={4} className="text-ink-muted">
-            {"  matching deposits "}
-            <span className={style.text}>{result.anonymitySet.toLocaleString("en-US")}</span>
-            {"   exact "}
-            <span className={style.text}>{result.exactCount.toLocaleString("en-US")}</span>
-            {"   newest "}
-            <span className={style.text}>{newestAge === null ? "none" : `${describeAge(newestAge)} ago`}</span>
-          </Ln>
-          {result.reasons.map((r, i) => (
-            <Ln key={r} i={5 + i} className="text-ink-muted">
-              {`# ${r}`}
-            </Ln>
-          ))}
-          <Ln i={5 + lines}>
-            <AsciiCrowdView crowd={crowd} amountZat={result.amountZat} risk={result.risk} />
-          </Ln>
-          <Ln i={6 + lines} className="text-ink-muted">
-            {"  "}
-            <span className={style.text}>●</span> match <span className="text-dim">·</span> nearby, not matching <span className="text-accent">─</span> your amount
-          </Ln>
-          <Ln i={7 + lines} className="mt-2 text-[13px] text-ink-muted">
-            {crowdSummary(crowd, amount)}
-          </Ln>
-          <Ln i={8 + lines} className="mt-2">
-            <span className="text-accent">$</span> <Cursor />
-          </Ln>
+          <div className={`finding mx-5 mt-5 ${style.border}`}>
+            <p className={`risk text-[15px] font-semibold ${style.text}`}>
+              <i />
+              {style.label}
+            </p>
+            <p className="serif mt-1.5 text-[clamp(22px,2.6vw,28px)] leading-snug">{verdict(result)}</p>
+          </div>
+
+          <dl className="grid grid-cols-2 gap-x-6 gap-y-5 px-5 py-6 sm:grid-cols-3">
+            <Fact label="Matching deposits" tone={style.text}>
+              {result.anonymitySet.toLocaleString("en-US")}
+            </Fact>
+            <Fact label="Exact amount" tone={style.text}>
+              {result.exactCount.toLocaleString("en-US")}
+            </Fact>
+            <Fact label="Newest match" tone={style.text}>
+              {newestAge === null ? "None" : `${describeAge(newestAge)} ago`}
+            </Fact>
+          </dl>
+
+          {result.reasons.length > 0 && (
+            <ul className="mx-5 space-y-1.5 border-t border-line pt-4 text-[15px] leading-relaxed">
+              {result.reasons.map((r) => (
+                <li key={r}>{r}</li>
+              ))}
+            </ul>
+          )}
+
+          <div className="mx-5 mt-6 border-t border-line pt-5">
+            <h3 className="text-[15px] font-semibold">The crowd around your amount</h3>
+            <p className="mt-1 text-sm text-ink-muted">
+              {loaded.toLocaleString("en-US")} deposits from the last 30 days, the same file for everyone. Match zone:{" "}
+              {amount} to {formatZec(result.amountZat + FEE_BAND_ZAT)} ZEC.
+            </p>
+            <div className="mt-4">
+              <CrowdChart crowd={crowd} amountZat={result.amountZat} risk={result.risk} />
+            </div>
+            <p className="mt-4 pb-5 text-[15px] leading-relaxed">{crowdSummary(crowd, amount)}</p>
+          </div>
         </>,
       )}
 
       {result.risk !== "low" && (
-        <div className="grid gap-6 md:grid-cols-[1.3fr_1fr]">
+        <div className="grid gap-10 md:grid-cols-[1.3fr_1fr]">
           <section aria-labelledby="todo">
-            <div className="sh">
-              <span className="n">01</span>
-              <h2 id="todo">Next moves</h2>
-            </div>
-            <ul className="divide-y divide-line">
+            <h2 id="todo" className="serif text-[22px]">
+              What you can do
+            </h2>
+            <ul className="mt-3 divide-y divide-line border-y border-line">
               {firstBetter && (
-                <li className="flex items-center justify-between gap-3 py-3">
+                <li className="flex items-center justify-between gap-3 py-3.5">
                   <div>
-                    <code className="text-sm text-ink">
-                      <span className="text-accent">$ </span>wait {firstBetter.afterDays}d
-                    </code>
-                    <p className="mt-0.5 text-xs text-ink-muted">
-                      risk drops to <span className={RISK[firstBetter.risk].text}>{firstBetter.risk}</span> for this amount
+                    <p className="font-semibold">Wait {firstBetter.afterDays} days</p>
+                    <p className="mt-0.5 text-sm text-ink-muted">
+                      Risk drops to <span className={RISK[firstBetter.risk].text}>{firstBetter.risk}</span> for this amount.
                     </p>
                   </div>
-                  <span className={`st ${RISK[firstBetter.risk].text}`}>
+                  <span className={`risk text-sm font-medium ${RISK[firstBetter.risk].text}`}>
                     <i />
                     {firstBetter.risk}
                   </span>
                 </li>
               )}
               {commonAmounts?.slice(0, 2).map((c) => (
-                <li key={c.amountZat} className="flex items-center justify-between gap-3 py-3">
+                <li key={c.amountZat} className="flex items-center justify-between gap-3 py-3.5">
                   <div className="min-w-0">
-                    <code className="text-sm text-ink">
-                      <span className="text-accent">$ </span>check {plain(c.amountZat)}
-                    </code>
-                    <p className="mt-0.5 text-xs text-ink-muted">
-                      {c.anonymitySet.toLocaleString("en-US")} others withdrew it · leave the rest shielded
+                    <p className="font-semibold">Withdraw {formatZec(c.amountZat)} ZEC instead</p>
+                    <p className="mt-0.5 text-sm text-ink-muted">
+                      {c.anonymitySet.toLocaleString("en-US")} others withdrew it. Leave the rest shielded.
                     </p>
                   </div>
                   <button type="button" className="btn btn-sm" onClick={() => onTry(c.amountZat)}>
-                    run <span className="ar">→</span>
+                    Check
                   </button>
                 </li>
               ))}
               {split && (
-                <li className="py-3">
-                  <code className="text-sm text-ink">
-                    <span className="text-accent">$ </span>split {split.map((s) => plain(s.amountZat)).join(" ")}
-                  </code>
-                  <p className="mt-0.5 text-xs text-ink-muted">send the parts hours or days apart, to different addresses</p>
+                <li className="py-3.5">
+                  <p className="font-semibold">Split into {split.map((s) => `${formatZec(s.amountZat)}`).join(" + ")} ZEC</p>
+                  <p className="mt-0.5 text-sm text-ink-muted">Send the parts hours or days apart, to different addresses.</p>
                 </li>
               )}
-              {!firstBetter && !commonAmounts && !split && <li className="py-3 text-sm text-ink-muted"># no simple alternative found in the data.</li>}
+              {!firstBetter && !commonAmounts && !split && <li className="py-3.5 text-ink-muted">No simple alternative found in the data.</li>}
             </ul>
           </section>
           <WaitTable anonymitySet={result.anonymitySet} newestAgeMs={newestAge} />
@@ -343,38 +336,46 @@ function Result({
 
       {result.matches.length > 0 && result.risk !== "low" && (
         <section aria-labelledby="matches">
-          <div className="sh">
-            <span className="n">03</span>
-            <h2 id="matches">ls matches</h2>
+          <h2 id="matches" className="serif text-[22px]">
+            Matching deposits
+          </h2>
+          <div className="mt-3 overflow-x-auto">
+            <table className="w-full border-y border-line text-left text-sm sm:text-[15px]">
+              <thead className="text-sm text-ink-muted">
+                <tr className="border-b border-line">
+                  <th scope="col" className="py-2.5 pr-4 font-medium">When</th>
+                  <th scope="col" className="py-2.5 pr-4 font-medium">Amount</th>
+                  <th scope="col" className="py-2.5 pr-4 font-medium">Pool</th>
+                  <th scope="col" className="py-2.5 font-medium">Transaction</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {result.matches.map((m, i) => (
+                  <tr key={`${m.txidPrefix}-${i}`}>
+                    <td className="py-2.5 pr-4 text-ink-muted">
+                      <time dateTime={new Date(m.time).toISOString()} title={new Date(m.time).toUTCString()}>
+                        {describeAge(m.ageMs)} ago
+                      </time>
+                    </td>
+                    <td className="py-2.5 pr-4 tabular-nums">
+                      {formatZec(m.amountZat)}
+                      {m.kind === "near" && <span className="block text-[13px] text-ink-muted sm:ml-1 sm:inline">(+{formatZec(m.differenceZat)})</span>}
+                    </td>
+                    <td className="py-2.5 pr-4">{POOL[m.pool] ?? m.pool}</td>
+                    <td className="break-all py-2.5 font-mono text-[12px] text-ink-muted sm:text-[13px]">{m.txidPrefix}…</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
-          <ul className="divide-y divide-line border-y border-line text-[13px]">
-            {result.matches.map((m, i) => (
-              <li
-                key={`${m.txidPrefix}-${i}`}
-                className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-x-4 gap-y-1 px-1 py-2.5 sm:grid-cols-[1fr_1.4fr_0.8fr_1.2fr] sm:items-center"
-              >
-                <span className="text-ink-muted">
-                  <time dateTime={new Date(m.time).toISOString()} title={new Date(m.time).toUTCString()}>
-                    {describeAge(m.ageMs)} ago
-                  </time>
-                </span>
-                <span className="min-w-0 text-right sm:text-left">
-                  {formatZec(m.amountZat)}
-                  {m.kind === "near" && <span className="block text-xs text-ink-muted sm:ml-1 sm:inline">(+{formatZec(m.differenceZat)})</span>}
-                </span>
-                <span>{POOL[m.pool] ?? m.pool}</span>
-                <span className="min-w-0 break-all text-right text-xs text-ink-muted sm:text-left">{m.txidPrefix}…</span>
-              </li>
-            ))}
-          </ul>
-          <p className="mt-3 text-xs leading-relaxed text-ink-muted">
+          <p className="mt-3 max-w-[72ch] text-sm leading-relaxed text-ink-muted">
             Transaction IDs show their first 12 characters. We don&rsquo;t link to block explorers: opening one would
             tell that site which transaction you&rsquo;re interested in. Compare this ID with the one in your wallet.
           </p>
         </section>
       )}
 
-      <p className="text-xs leading-relaxed text-ink-muted">{result.caveat}</p>
+      <p className="max-w-[72ch] text-sm leading-relaxed text-ink-muted">{result.caveat}</p>
     </div>
   );
 }
@@ -383,27 +384,28 @@ function Result({
 function WaitTable({ anonymitySet, newestAgeMs }: { anonymitySet: number; newestAgeMs: number | null }) {
   const DAY = 86_400_000;
   const steps = [0, 1, 3, 7].map((d) => ({
-    label: d === 0 ? "now" : `+${d}d`,
+    label: d === 0 ? "Now" : `In ${d} day${d === 1 ? "" : "s"}`,
     risk: riskFor(anonymitySet, newestAgeMs === null ? null : newestAgeMs + d * DAY),
   }));
   return (
     <section aria-labelledby="wait-title">
-      <div className="sh">
-        <span className="n">02</span>
-        <h2 id="wait-title">If you wait</h2>
-      </div>
-      <ol className="space-y-1.5 text-[13px]">
+      <h2 id="wait-title" className="serif text-[22px]">
+        If you wait
+      </h2>
+      <ol className="mt-3 divide-y divide-line border-y border-line">
         {steps.map((s) => (
-          <li key={s.label} className="grid grid-cols-[3.5rem_3rem_1fr] items-center">
-            <span className="text-ink-muted">{s.label}</span>
-            <span className={RISK[s.risk].text} aria-hidden="true">
-              {BARS[s.risk]}
+          <li key={s.label} className="grid grid-cols-[1fr_auto_5rem] items-center gap-4 py-2.5">
+            <span>{s.label}</span>
+            <span className={`meter ${RISK[s.risk].text}`} aria-hidden="true">
+              {[0, 1, 2].map((c) => (
+                <i key={c} className={c < RISK[s.risk].cells ? "on" : ""} />
+              ))}
             </span>
-            <span className={RISK[s.risk].text}>{s.risk}</span>
+            <span className={`text-right font-medium ${RISK[s.risk].text}`}>{s.risk}</span>
           </li>
         ))}
       </ol>
-      <p className="mt-3 text-xs leading-relaxed text-ink-muted">
+      <p className="mt-3 text-sm leading-relaxed text-ink-muted">
         Waiting weakens timing links. Someone who keeps full history can still match a unique amount.
       </p>
     </section>

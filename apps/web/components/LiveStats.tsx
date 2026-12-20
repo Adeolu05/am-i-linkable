@@ -7,12 +7,24 @@
 // inside the data (see docs/MATCHING.md), so older withdrawals are not
 // flagged just because their history is missing.
 
-import { Cmd, Cursor, Ln, Win } from "@/components/Term";
+import { Panel } from "@/components/Panel";
 import { freshness } from "@/lib/freshness";
 import { useStats } from "@/lib/useStats";
 
 const n = (v: number) => v.toLocaleString("en-US");
 const pct = (part: number, whole: number) => (whole > 0 ? Math.round((part / whole) * 100) : 0);
+
+function Row({ label, value, note, tone = "text-ink" }: { label: string; value: string; note?: string; tone?: string }) {
+  return (
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4 border-b border-line py-3 last:border-b-0">
+      <dt className="text-[15px]">
+        {label}
+        {note && <span className="mt-0.5 block text-sm text-ink-muted">{note}</span>}
+      </dt>
+      <dd className={`serif text-[28px] leading-none ${tone}`}>{value}</dd>
+    </div>
+  );
+}
 
 export function StatsWindow() {
   const data = useStats();
@@ -22,44 +34,37 @@ export function StatsWindow() {
   const fair = s && "fair" in s ? s.fair : null;
 
   return (
-    <Win title="stats — live" status={p ? freshness(p.generatedAt) : data.status === "error" ? "unavailable" : "loading"} statusClassName={p ? "text-accent" : "text-ink-muted"} aria-label="Live from the chain" aria-busy={data.status === "loading"}>
-      <div className="term">
-        <Cmd i={0}>stats --last 24h</Cmd>
-        {data.status === "loading" && <Ln i={1} className="text-ink-muted">{"  fetching /api/v1/stats …"}</Ln>}
-        {data.status === "error" && <Ln i={1} className="text-ink-muted">{"  stats unavailable right now. The check still works."}</Ln>}
+    <Panel
+      title="Last 24 hours"
+      status={p ? freshness(p.generatedAt) : data.status === "error" ? "unavailable" : "loading"}
+      aria-label="Live from the chain"
+      aria-busy={data.status === "loading"}
+    >
+      <div className="px-5 pb-4 pt-1">
+        {data.status === "loading" && <p className="py-4 text-ink-muted">Fetching the latest numbers…</p>}
+        {data.status === "error" && <p className="py-4 text-ink-muted">Numbers are unavailable right now. The check still works.</p>}
         {s && (
-          <>
-            <Ln i={1}>
-              {"  withdrawals      "}
-              <span className="text-ink">{n(s.last24h.withdrawals)}</span>
-            </Ln>
-            <Ln i={2}>
-              {"  stood out        "}
-              <span className="text-risk-high">{n(s.last24h.standOut)}</span>
-              <span className="text-ink-muted">{`  (${pct(s.last24h.standOut, s.last24h.withdrawals)}%)  only 1–2 possible deposits`}</span>
-            </Ln>
-            <Ln i={3}>
-              {"  blended in       "}
-              <span className="text-risk-low">{n(s.last24h.blendedIn)}</span>
-              <span className="text-ink-muted">{"  crowd of 10+ deposits"}</span>
-            </Ln>
+          <dl>
+            <Row label="Withdrawals" value={n(s.last24h.withdrawals)} />
+            <Row
+              label="Stood out"
+              note={`${pct(s.last24h.standOut, s.last24h.withdrawals)}% had only 1–2 possible deposits`}
+              value={n(s.last24h.standOut)}
+              tone="text-risk-high"
+            />
+            <Row label="Blended in" note="a crowd of 10+ deposits" value={n(s.last24h.blendedIn)} tone="text-risk-low" />
             {fair && (
-              <>
-                <Cmd i={4}>{`stats --since ${fair.periodDays}d --lookback ${fair.lookbackDays}d`}</Cmd>
-                <Ln i={5}>
-                  {"  stood out        "}
-                  <span className="text-risk-high">{n(fair.standOut)}</span>
-                  <span className="text-ink-muted">{` of ${n(fair.withdrawals)} compared`}</span>
-                </Ln>
-              </>
+              <Row
+                label={`Stood out over ${fair.periodDays} days`}
+                note={`of ${n(fair.withdrawals)} compared with ${fair.lookbackDays} days before each`}
+                value={n(fair.standOut)}
+                tone="text-risk-high"
+              />
             )}
-          </>
+          </dl>
         )}
-        <Ln i={s ? (fair ? 6 : 4) : 2}>
-          <span className="text-accent">$</span> <Cursor />
-        </Ln>
       </div>
-    </Win>
+    </Panel>
   );
 }
 
@@ -67,11 +72,11 @@ export function StatsWindow() {
 function Cell({ label, value, note, tone = "text-ink" }: { label: string; value: number | null | undefined; note: string; tone?: string }) {
   return (
     <div>
-      <span className="up block">{label}</span>
-      <b className={`mt-2.5 block text-[32px] font-semibold leading-none tracking-[-0.02em] ${tone}`}>
-        {value === null ? <span className="inline-block h-8 w-28 animate-pulse rounded bg-panel align-middle" /> : value === undefined ? <span className="text-ink-muted">–</span> : n(value)}
+      <span className="label block">{label}</span>
+      <b className={`serif mt-2 block text-[36px] font-medium leading-none ${tone}`}>
+        {value === null ? <span className="inline-block h-9 w-28 animate-pulse rounded bg-panel align-middle" /> : value === undefined ? <span className="text-ink-muted">–</span> : n(value)}
       </b>
-      <small className="mt-2 block text-[11px] text-ink-muted">{note}</small>
+      <small className="mt-2 block text-sm text-ink-muted">{note}</small>
     </div>
   );
 }
@@ -84,18 +89,18 @@ export function StatsStrip() {
   const deposits30d = s && "deposits30d" in s ? s.deposits30d : null;
   /** null while loading; undefined once loaded if this snapshot lacks the value. */
   const v = (x: number | null | undefined) => (p ? (x ?? undefined) : data.status === "error" ? undefined : null);
-  const days = fair ? `${fair.periodDays}d` : "23d";
+  const days = fair ? `${fair.periodDays} days` : "23 days";
   const back = fair?.lookbackDays ?? 7;
 
   return (
     <section aria-label="Withdrawals compared with the days before them">
-      <div className="cells grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 max-lg:[&>*:nth-child(3)]:border-l-0 max-sm:[&>*]:border-l-0 max-sm:[&>*+*]:border-t max-lg:[&>*:nth-child(n+3)]:border-t [&>*]:border-line">
-        <Cell label={`stood out · ${days}`} value={v(fair?.standOut)} note={`only 1–2 possible deposits in the ${back} days before`} tone="text-risk-high" />
-        <Cell label="compared" value={v(fair?.withdrawals)} note={`each with ${back} full days of history`} />
-        <Cell label="blended in" value={v(fair?.blendedIn)} note="crowd of 10+ deposits" />
-        <Cell label="deposits · 30d" value={v(deposits30d)} note="into the shielded pools" />
+      <div className="cells">
+        <Cell label={`Stood out, last ${days}`} value={v(fair?.standOut)} note={`only 1–2 possible deposits in the ${back} days before`} tone="text-risk-high" />
+        <Cell label="Compared" value={v(fair?.withdrawals)} note={`each with ${back} full days of history`} />
+        <Cell label="Blended in" value={v(fair?.blendedIn)} note="a crowd of 10+ deposits" />
+        <Cell label="Deposits, last 30 days" value={v(deposits30d)} note="into the shielded pools" />
       </div>
-      <p className="mt-3.5 max-w-[80ch] text-[13px] leading-relaxed text-ink-muted">
+      <p className="mt-4 max-w-[72ch] text-[15px] leading-relaxed text-ink-muted">
         A withdrawal &ldquo;stands out&rdquo; when only one or two deposits in its lookback had the same amount, or the
         same plus a typical fee. Every withdrawal counted has its full lookback in our data, so older ones are not
         flagged just because their history is missing. Such withdrawals may be linkable; this is a risk signal, not

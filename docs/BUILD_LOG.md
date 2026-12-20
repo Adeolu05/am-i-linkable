@@ -555,3 +555,32 @@ The routes now always send plain JSON and leave compression to Next.js and
 Vercel. Database egress is unchanged: the route still downloads the small
 brotli copy once per snapshot and unpacks it in memory. A regression test
 checks that no response carries a `Content-Encoding` header.
+
+## 2026-12-19: ZecBlock as a second block source
+
+3xpl stopped processing Zcash at block 3,684,206, just before NU8, and has not
+answered. The collector can now read blocks from ZecBlock's public API instead
+(`DATA_SOURCE=zecblock`; the default stays 3xpl). ZecBlock gives each
+transaction's transparent inputs and outputs, its fee and its value balance per
+pool; the adapter turns these into the same balance effects 3xpl gives, so the
+classifier and everything after it are unchanged. Any transaction whose figures
+do not add up is marked unknown rather than guessed. Requests are spaced at
+least 500 ms apart and back off on 429 and 5xx answers, honouring Retry-After.
+
+Checked against 3xpl on the 207 blocks both have (3,684,000 to 3,684,206):
+identical block hashes, and the same 94 deposit and withdrawal events field
+for field, transparent legs included, with no unknown transactions. ZecBlock's
+block 3,684,207 points back to 3xpl's last hash, so the chain continues
+without a reorg. `indexer/scripts/compare-sources.ts` repeats the comparison
+from two saved JSON files.
+
+## 2026-12-19: New look
+
+The site no longer imitates a terminal. Each check now reads like a one-page
+report: a serif verdict with its risk level, the key figures, the reasons, a
+chart of the crowd around the amount, and what you can do. The crowd chart is
+an SVG dot plot (time across, amount up, the match zone shaded) instead of
+ASCII art. Light by default with a dark scheme that follows the system. Fonts
+(Spectral, Public Sans, IBM Plex Mono) are still downloaded at build time and
+served from this site, so no font CDN sees visitors. Pages, wording, features
+and every privacy behaviour are unchanged.
