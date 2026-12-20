@@ -79,14 +79,6 @@ export function CrowdChart({ crowd, amountZat, risk }: { crowd: Crowd; amountZat
         <line x1={PAD.left} x2={PAD.left + plotW} y1={zoneTop} y2={zoneTop} stroke={color} strokeOpacity={0.35} strokeDasharray="3 4" />
         <line x1={PAD.left} x2={PAD.left + plotW} y1={zoneBottom} y2={zoneBottom} stroke={color} strokeOpacity={0.35} strokeDasharray="3 4" />
 
-        {/* amount range, top and bottom */}
-        <text x={PAD.left + 4} y={PAD.top + 10} fontSize={12} fill="var(--color-ink-muted)">
-          {formatZec(crowd.hi)} ZEC
-        </text>
-        <text x={PAD.left + 4} y={H - PAD.bottom - 6} fontSize={12} fill="var(--color-ink-muted)">
-          {formatZec(crowd.lo)} ZEC
-        </text>
-
         {/* time axis */}
         <line x1={PAD.left} x2={PAD.left + plotW} y1={H - PAD.bottom} y2={H - PAD.bottom} stroke="var(--color-line-strong)" />
         {ticks.map((t) => (
@@ -114,6 +106,14 @@ export function CrowdChart({ crowd, amountZat, risk }: { crowd: Crowd; amountZat
         {matches.map((p, i) => (
           <circle key={`m${i}`} cx={x(p.time)} cy={y(p.amountZat)} r={4.5} fill={color} stroke="var(--color-sheet)" strokeWidth={1.5} />
         ))}
+
+        {/* amount range, top and bottom: drawn last, with a halo, so dots never hide it */}
+        <text x={PAD.left + 4} y={PAD.top + 10} fontSize={12} fill="var(--color-ink-muted)" stroke="var(--color-sheet)" strokeWidth={4} paintOrder="stroke">
+          {formatZec(crowd.hi)} ZEC
+        </text>
+        <text x={PAD.left + 4} y={H - PAD.bottom - 6} fontSize={12} fill="var(--color-ink-muted)" stroke="var(--color-sheet)" strokeWidth={4} paintOrder="stroke">
+          {formatZec(crowd.lo)} ZEC
+        </text>
 
       </svg>
       <figcaption className="mt-3 flex flex-wrap gap-x-6 gap-y-1.5 text-sm text-ink-muted">

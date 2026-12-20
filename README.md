@@ -37,7 +37,7 @@ every deposit from the last 30 days (the same file for everyone) and counts, on
 your device, how many recent deposits your amount could be matched to. You get
 a risk level, a crowd plot and concrete suggestions. **A check sends nothing.**
 
-![Before you move: an amount that blends in with 55 recent deposits](docs/img/before-you-move.png)
+![Before you move: 10 ZEC blends in with 42 recent deposits](docs/img/before-you-move.png)
 
 ### Have I been linked?: `/linked`
 
