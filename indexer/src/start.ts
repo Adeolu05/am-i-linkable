@@ -13,7 +13,7 @@ import { formatCycle, runCycle } from "./cycle";
 import { openDb } from "./db/client";
 import { describeError, loadEnv, requireEnv } from "./env";
 import { WindowMemory } from "./memory";
-import { minIntervalFromEnv, threeXplBlockSource, ThreeXplClient } from "./sources/threexpl";
+import { sourceFromEnv } from "./sources/select";
 
 async function main() {
   loadEnv();
@@ -25,12 +25,7 @@ async function main() {
   // Loaded from the database once, then kept up to date from each cycle's blocks.
   const memory = new WindowMemory();
 
-  const client = new ThreeXplClient({
-    apiKey: process.env.THREEXPL_API_KEY,
-    minIntervalMs: minIntervalFromEnv(process.env.THREEXPL_MIN_INTERVAL_MS),
-    log: (m) => console.log(`3xpl: ${m}`),
-  });
-  const source = threeXplBlockSource(client);
+  const { source, label } = sourceFromEnv(process.env);
 
   let stopping = false;
   let wake: (() => void) | undefined;
@@ -53,7 +48,7 @@ async function main() {
     });
 
   const once = process.argv.includes("--once");
-  console.log(`collector started: ${once ? "single cycle" : `interval ${intervalMinutes} min`}, source ${client.base}`);
+  console.log(`collector started: ${once ? "single cycle" : `interval ${intervalMinutes} min`}, source ${label}`);
   while (!stopping) {
     let behind = 0;
     try {

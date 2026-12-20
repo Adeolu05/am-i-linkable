@@ -78,6 +78,8 @@ Names only; put the values in `indexer/.env` locally (see
 | `INTERVAL_MINUTES` | start | Minutes between cycles (default 10). |
 | `SNAPSHOT_MIN_MINUTES` | start | Minimum minutes between rebuilds of the public snapshots (default 30). |
 | `THREEXPL_MIN_INTERVAL_MS` | backfill, start | Minimum gap between 3xpl requests (default 1500 ms with a key, 2400 ms without). |
+| `DATA_SOURCE` | start | Where blocks come from: `3xpl` (default) or `zecblock` (ZecBlock's public API, no key). Leave unset unless switching on purpose. |
+| `ZECBLOCK_MIN_INTERVAL_MS` | start | Minimum gap between ZecBlock requests (default 500 ms). Their terms ask users not to send excessive automated requests. |
 
 ### Locally (PowerShell 7)
 
