@@ -14,16 +14,16 @@ const promises = ["Your amount never leaves your device", "No cookies, accounts 
 
 export default function Home() {
   return (
-    <main className="mx-auto w-full max-w-[1120px] space-y-20 px-4 pt-14 sm:px-7">
-      <section className="grid items-start gap-12 lg:grid-cols-[1.05fr_0.95fr]" aria-labelledby="hero">
+    <main className="page space-y-20 pt-14 min-[1400px]:space-y-28 min-[1400px]:pt-20">
+      <section className="grid items-start gap-12 lg:grid-cols-[1.05fr_0.95fr] min-[1400px]:grid-cols-[1.15fr_0.85fr] min-[1400px]:gap-20" aria-labelledby="hero">
         <div className="min-w-0 space-y-7">
           <p className="text-[15px] text-ink-muted">A Zcash privacy check that runs in your browser</p>
-          <h1 id="hero" className="serif text-[clamp(40px,5.6vw,68px)] leading-[1.02] tracking-[-0.015em]">
+          <h1 id="hero" className="serif text-[clamp(40px,5.4vw,84px)] leading-[1.02] tracking-[-0.015em]">
             Checked here.
             <br />
             Sent nowhere.
           </h1>
-          <p className="max-w-[52ch] text-[17px] leading-relaxed text-ink-muted">
+          <p className="max-w-[52ch] text-[17px] leading-relaxed text-ink-muted min-[1400px]:text-[18px]">
             Before you move ZEC out of a shielded pool, see whether the amount could be matched to a recent deposit. The
             match runs on this machine; the privacy receipt on the check page proves it.
           </p>
@@ -49,10 +49,10 @@ export default function Home() {
         </ol>
       </section>
 
-      <section className="grid gap-10 lg:grid-cols-[1.25fr_1fr]">
+      <section className="grid gap-10 lg:grid-cols-[1.25fr_1fr] min-[1400px]:gap-16">
         <div aria-labelledby="promise">
           <SectionHead id="promise">The privacy promise</SectionHead>
-          <p className="max-w-[60ch] text-[17px] leading-relaxed">
+          <p className="max-w-[60ch] text-[17px] leading-relaxed min-[1400px]:text-[18px]">
             A privacy tool should not become a new leak. This site is built so its operators cannot learn what you check.
           </p>
           <ul className="mt-5 divide-y divide-line border-y border-line">

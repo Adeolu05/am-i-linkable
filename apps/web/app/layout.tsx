@@ -36,9 +36,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         >
           Skip to content
         </a>
-        <div className="mx-auto w-full max-w-[1120px] px-4 sm:px-7">
-          <header className="flex flex-wrap items-center gap-x-8 gap-y-3 border-b border-line py-5">
-            <Link href="/" prefetch={false} className="serif shrink-0 text-[22px] leading-none text-ink">
+        <div className="page">
+          <header className="flex flex-wrap items-center gap-x-8 gap-y-3 border-b border-line py-5 min-[1400px]:py-6">
+            <Link href="/" prefetch={false} className="serif shrink-0 text-[22px] leading-none text-ink min-[1400px]:text-[24px]">
               Am I Linkable?
             </Link>
             <nav aria-label="Main">
@@ -52,7 +52,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <div id="main" className="flex flex-1 flex-col">
           {children}
         </div>
-        <footer className="mx-auto mt-20 w-full max-w-[1120px] px-4 pb-10 sm:px-7">
+        <footer className="page mt-20 pb-10 min-[1400px]:mt-28">
           <div className="flex flex-wrap justify-between gap-x-8 gap-y-2 border-t border-line pt-5 text-sm text-ink-muted">
             <p>
               Public chain data from{" "}

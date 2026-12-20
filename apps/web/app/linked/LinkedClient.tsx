@@ -137,7 +137,7 @@ export function LinkedClient() {
   };
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
+    <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start min-[1400px]:grid-cols-[minmax(0,1fr)_25rem] min-[1400px]:gap-12">
       <div className="min-w-0 space-y-8">
         <Prompt
           label="Your transparent address"

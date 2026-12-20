@@ -17,11 +17,11 @@ const how = [
 
 export default function LinkedPage() {
   return (
-    <main className="mx-auto w-full max-w-[1120px] space-y-16 px-4 pt-12 sm:px-7">
-      <div className="max-w-3xl space-y-4">
+    <main className="page space-y-16 pt-12 min-[1400px]:space-y-20 min-[1400px]:pt-16">
+      <div className="max-w-[60rem] space-y-4">
         <p className="text-[15px] text-ink-muted">Have I been linked?</p>
-        <h1 className="serif text-[clamp(34px,4.6vw,54px)] leading-[1.05] tracking-[-0.015em]">Could your past moves be linked?</h1>
-        <p className="max-w-[62ch] text-[17px] leading-relaxed text-ink-muted">
+        <h1 className="serif text-[clamp(34px,4vw,62px)] leading-[1.05] tracking-[-0.015em]">Could your past moves be linked?</h1>
+        <p className="max-w-[62ch] text-[17px] leading-relaxed text-ink-muted min-[1400px]:text-[18px]">
           Paste a transparent address you used to move ZEC into or out of a shielded pool. See which of its deposits and withdrawals from the last 30 days
           stand out, without telling us which address you checked.
         </p>

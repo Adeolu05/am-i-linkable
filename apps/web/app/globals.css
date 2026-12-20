@@ -87,6 +87,19 @@ body {
 
 /* ---------- Surfaces ---------- */
 
+/* The page column. 1120px on laptops; past that it grows with the window
+   (84vw) up to 1360px, so wide monitors use the room whatever their display
+   scaling, while paragraphs keep their own ch-based caps and never get long. */
+@utility page {
+  margin-inline: auto;
+  width: 100%;
+  max-width: clamp(1120px, 84vw, 1360px);
+  padding-inline: 16px;
+  @media (width >= 40rem) {
+    padding-inline: 28px;
+  }
+}
+
 /* A result sheet: the report you get back. */
 @utility sheet {
   border: 1px solid var(--color-line);

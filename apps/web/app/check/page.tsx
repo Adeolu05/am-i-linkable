@@ -16,11 +16,11 @@ const how = [
 
 export default function CheckPage() {
   return (
-    <main className="mx-auto w-full max-w-[1120px] space-y-16 px-4 pt-12 sm:px-7">
-      <div className="max-w-3xl space-y-4">
+    <main className="page space-y-16 pt-12 min-[1400px]:space-y-20 min-[1400px]:pt-16">
+      <div className="max-w-[60rem] space-y-4">
         <p className="text-[15px] text-ink-muted">Before you move</p>
-        <h1 className="serif text-[clamp(34px,4.6vw,54px)] leading-[1.05] tracking-[-0.015em]">Could this withdrawal be linked?</h1>
-        <p className="max-w-[62ch] text-[17px] leading-relaxed text-ink-muted">
+        <h1 className="serif text-[clamp(34px,4vw,62px)] leading-[1.05] tracking-[-0.015em]">Could this withdrawal be linked?</h1>
+        <p className="max-w-[62ch] text-[17px] leading-relaxed text-ink-muted min-[1400px]:text-[18px]">
           Enter the amount you plan to move out of a shielded pool to a transparent address. See how many recent
           deposits it could be matched to. Your amount never leaves this device.
         </p>

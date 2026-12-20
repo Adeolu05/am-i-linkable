@@ -18,7 +18,6 @@
 import { FEE_BAND_ZAT, formatZec, type Crowd, type Risk } from "@ail/core";
 import { useEffect, useRef, useState } from "react";
 
-const H = 240;
 const PAD = { top: 14, right: 12, bottom: 30, left: 12 };
 const BAND = 26; // pixels given to the match zone
 const DAY = 86_400_000;
@@ -41,6 +40,8 @@ export function CrowdChart({ crowd, amountZat, risk }: { crowd: Crowd; amountZat
     ro.observe(box);
     return () => ro.disconnect();
   }, []);
+  // A little taller when wide, so the plot keeps a readable shape.
+  const H = Math.round(Math.min(300, Math.max(240, W * 0.3)));
   const plotW = W - PAD.left - PAD.right;
   const plotH = H - PAD.top - PAD.bottom;
   const bandLo = amountZat;

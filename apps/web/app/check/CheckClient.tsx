@@ -135,7 +135,7 @@ export function CheckClient() {
   }, [intent, ready]);
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
+    <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start min-[1400px]:grid-cols-[minmax(0,1fr)_25rem] min-[1400px]:gap-12">
       <div className="min-w-0 space-y-8">
         <div className="space-y-3">
           <Prompt label="Amount you plan to withdraw" placeholder="2.5" unit="ZEC" value={input} onChange={setInput} onSubmit={() => run(input)} error={error} disabled={!ready} />
@@ -169,7 +169,7 @@ export function CheckClient() {
                   ) : null}
                   , {freshness(ready.generatedAt)}.
                 </p>
-                {paused && <p className="mt-2 border-l-2 border-risk-medium pl-3 text-risk-medium">{paused}</p>}
+                {paused && <p className="mt-2 max-w-[80ch] border-l-2 border-risk-medium pl-3 text-risk-medium">{paused}</p>}
               </>
             )}
           </div>

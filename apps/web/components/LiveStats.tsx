@@ -21,7 +21,7 @@ function Row({ label, value, note, tone = "text-ink" }: { label: string; value: 
         {label}
         {note && <span className="mt-0.5 block text-sm text-ink-muted">{note}</span>}
       </dt>
-      <dd className={`serif text-[28px] leading-none ${tone}`}>{value}</dd>
+      <dd className={`serif text-[28px] leading-none min-[1400px]:text-[32px] ${tone}`}>{value}</dd>
     </div>
   );
 }
@@ -73,7 +73,7 @@ function Cell({ label, value, note, tone = "text-ink" }: { label: string; value:
   return (
     <div>
       <span className="label block">{label}</span>
-      <b className={`serif mt-2 block text-[36px] font-medium leading-none ${tone}`}>
+      <b className={`serif mt-2 block text-[36px] font-medium leading-none min-[1400px]:text-[44px] ${tone}`}>
         {value === null ? <span className="inline-block h-9 w-28 animate-pulse rounded bg-panel align-middle" /> : value === undefined ? <span className="text-ink-muted">–</span> : n(value)}
       </b>
       <small className="mt-2 block text-sm text-ink-muted">{note}</small>
