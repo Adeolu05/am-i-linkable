@@ -4,19 +4,36 @@ import { pausedNotice, PAUSED_MS } from "./freshness";
 describe("pausedNotice", () => {
   const at = "2026-12-16T22:55:29.535Z";
   const t = Date.parse(at);
+  const HOUR = 3_600_000;
 
   it("stays quiet while the data is current or only a little stale", () => {
-    expect(pausedNotice(at, t)).toBeNull();
-    expect(pausedNotice(at, t + PAUSED_MS - 1)).toBeNull();
+    expect(pausedNotice(at, null, t)).toBeNull();
+    expect(pausedNotice(at, null, t + PAUSED_MS - 1)).toBeNull();
+    expect(pausedNotice(at, t - HOUR, t + HOUR)).toBeNull();
   });
 
   it("names the UTC time the data stopped and what is missing", () => {
-    const n = pausedNotice(at, t + 59 * 3_600_000);
+    const n = pausedNotice(at, null, t + 59 * HOUR);
     expect(n).toContain("16 Dec, 22:55 UTC");
     expect(n).toMatch(/not included/);
   });
 
+  it("dates the pause by the newest deposit, not by a snapshot rebuilt later", () => {
+    // Rebuilt on 19 Dec from data that ends on 16 Dec (what happened during the 3xpl stall).
+    const rebuilt = "2026-12-19T15:17:00.000Z";
+    const newest = Date.parse("2026-12-16T21:54:10.000Z");
+    const n = pausedNotice(rebuilt, newest, Date.parse(rebuilt) + 17 * HOUR);
+    expect(n).toContain("16 Dec, 21:54 UTC");
+    expect(n).not.toContain("19 Dec");
+  });
+
+  it("calls the data paused when deposits stopped even if the snapshot is fresh", () => {
+    const fresh = "2026-12-19T15:17:00.000Z";
+    const newest = Date.parse("2026-12-16T21:54:10.000Z");
+    expect(pausedNotice(fresh, newest, Date.parse(fresh) + 10 * 60_000)).toContain("16 Dec, 21:54 UTC");
+  });
+
   it("ignores an unreadable timestamp", () => {
-    expect(pausedNotice("not a date", t)).toBeNull();
+    expect(pausedNotice("not a date", null, t)).toBeNull();
   });
 });

@@ -2,7 +2,8 @@
 // near the amount, by time (left to right, 30 days ago to now) and by amount
 // (bottom to top). Deposits in the match zone (the amount up to the amount
 // plus a typical fee) are drawn in the risk colour; nearby deposits that do
-// not match are grey; the amount itself is a gold line.
+// not match are grey; the amount itself is a line in the text colour, so it
+// never blends with a risk colour.
 //
 // The match zone is only 0.001 ZEC tall, far thinner than one pixel at most
 // amounts, so the vertical scale is piecewise: the zone gets a fixed band of
@@ -103,7 +104,7 @@ export function CrowdChart({ crowd, amountZat, risk }: { crowd: Crowd; amountZat
         ))}
 
         {/* your amount, under the dots so exact matches stay visible */}
-        <line x1={PAD.left} x2={PAD.left + plotW} y1={zoneBottom} y2={zoneBottom} stroke="var(--color-accent)" strokeWidth={2.5} />
+        <line x1={PAD.left} x2={PAD.left + plotW} y1={zoneBottom} y2={zoneBottom} stroke="var(--color-ink)" strokeWidth={2} />
 
         {/* deposits: grey first, so matches sit on top */}
         {nearby.map((p, i) => (
@@ -129,7 +130,7 @@ export function CrowdChart({ crowd, amountZat, risk }: { crowd: Crowd; amountZat
         </span>
         <span className="inline-flex items-center gap-2">
           <svg width="16" height="10" aria-hidden="true">
-            <line x1="0" x2="16" y1="5" y2="5" stroke="var(--color-accent)" strokeWidth="2.5" />
+            <line x1="0" x2="16" y1="5" y2="5" stroke="var(--color-ink)" strokeWidth="2" />
           </svg>
           Your amount
         </span>

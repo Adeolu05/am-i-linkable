@@ -19,7 +19,7 @@ import {
   type Risk,
   type ShieldIndex,
 } from "@ail/core";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Prompt } from "@/components/Prompt";
 import { Panel } from "@/components/Panel";
 import { clearHash, readAmountHash, takeHandedAmount, type HashIntent } from "@/lib/amountHash";
@@ -63,6 +63,9 @@ export function CheckClient() {
   const [intent, setIntent] = useState<HashIntent>(null);
   const resultRef = useRef<HTMLDivElement>(null);
   const ready = data.status === "ready" ? data : null;
+  // When the data actually ends: the newest deposit we have (computed once per download).
+  const newestDeposit = useMemo(() => (ready ? ready.index.events.reduce((m, e) => Math.max(m, e.time), -Infinity) : null), [ready]);
+  const paused = ready ? pausedNotice(ready.generatedAt, newestDeposit !== null && Number.isFinite(newestDeposit) ? newestDeposit : null) : null;
   const since = baseline === null ? null : Math.max(0, entries.length - baseline);
 
   const run = (raw: string, note: string | null = null) => {
@@ -166,7 +169,7 @@ export function CheckClient() {
                   ) : null}
                   , {freshness(ready.generatedAt)}.
                 </p>
-                {pausedNotice(ready.generatedAt) && <p className="mt-2 border-l-2 border-risk-medium pl-3 text-risk-medium">{pausedNotice(ready.generatedAt)}</p>}
+                {paused && <p className="mt-2 border-l-2 border-risk-medium pl-3 text-risk-medium">{paused}</p>}
               </>
             )}
           </div>
