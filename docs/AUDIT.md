@@ -44,6 +44,7 @@ no CSP violations.
 | Check sends nothing on `/check` | PASS | `privacy-audit.mjs`: "/check: a check sends nothing" (0 requests). The netlog on the page shows the same count from the browser's own Performance API. |
 | Check on `/linked` sends only the documented bucket request | PASS | `privacy-audit.mjs`: 1 request (`/api/v1/buckets/5/<id>`) for a t-address, all 32 buckets in paranoid mode, 0 requests for a shielded address, and no request carries the address or its hash. |
 | Referrer never leaks the page to 3xpl (footer link) | PASS | The link has `rel="noreferrer noopener"` and the site sends `Referrer-Policy: no-referrer`. Opening it is a navigation the user chooses; nothing loads from 3xpl. |
+| Referrer never leaks the page to ZecBlock (footer link, added 20 December) | PASS | Same as the 3xpl link: `rel="noreferrer noopener"` plus `Referrer-Policy: no-referrer`, and nothing loads from ZecBlock. Checked live: a check makes 0 requests and the page makes none to another origin. |
 
 ## 2. Security headers
 
@@ -94,6 +95,7 @@ Re-run: `pnpm test` (128 tests on 23 October: core 51, indexer 51, web 26).
 |---|---|---|
 | Logs contain no secrets | PASS, hardened | Every error that leaves the process goes through `describeError`/`redact`, which removes each secret value and every identifying part of the connection strings (test `env.test.ts` "removes connection strings and every identifying part of them"). Keys are never logged, only whether one is set. One log line (a 3xpl network retry) printed a raw error message; it now goes through `describeError` too. dotenv runs with `quiet: true`. |
 | 3xpl only sees requests for public blocks | PASS | `indexer/src/sources/threexpl.ts` calls only: latest block, a block by height, a block's events (paged), and the dump listing/downloads. The key travels in an `Authorization` header, never in a URL. 3xpl sees the collector's server IP and which blocks it fetches, all of them, in order. Nothing a visitor types ever reaches the collector or 3xpl. |
+| ZecBlock only sees requests for public blocks (added 20 December) | PASS | `indexer/src/sources/zecblock.ts` calls only `GET /v1/blocks?limit=1` (the tip) and `GET /v1/blocks/<height>` (a block), with no key, no cookies and a User-Agent naming the project. Requests are at least 500 ms apart and back off on 429 and 5xx. ZecBlock sees the collector's server IP and which blocks it fetches, all of them, in order. Nothing a visitor types ever reaches the collector or ZecBlock. |
 | Database roles are least-privilege | PASS | `pnpm --filter indexer create-web-role -- --verify` (new read-only mode): `web_readonly` is not superuser, cannot create databases or roles, has no replication or RLS bypass, inherits nothing and belongs to no other role; its sessions are read-only with a 15 s statement timeout and 20 connections at most. Its only grant is `SELECT` on `snapshots`. Connected as the role: SELECT on `snapshots` works; INSERT, UPDATE, DELETE, CREATE TABLE and SELECT on `turnstile_events`, `event_addresses` and `meta` are all refused. |
 
 ## 6. Repository
@@ -144,10 +146,13 @@ the CSP would block a request to any of them.
 - **30-day window.** Only the last 30 days of shielding activity are held.
   "Nothing found" says nothing about older activity, and a withdrawal is only
   compared with deposits inside the window.
-- **Reliance on 3xpl.** All chain data comes from 3xpl's API and daily dumps.
-  If 3xpl is wrong, late or unavailable, so are we; the collector does not
-  verify blocks against a node of its own. 3xpl sees only our collector, never
-  visitors.
+- **Reliance on one block source.** Live chain data comes from ZecBlock's
+  public API (from 3xpl until 3xpl stopped processing Zcash at block 3,684,206
+  in December 2026); the backfill still uses 3xpl's API and daily dumps. If the
+  source is wrong, late or unavailable, so are we; the collector does not
+  verify blocks against a node of its own. The two sources gave identical
+  block hashes and events for blocks 3,684,000 to 3,684,206. Each source sees
+  only our collector, never visitors.
 - **A heuristic risk signal, not proof.** Results apply public amount and
   timing heuristics to public chain data. "Low risk" does not mean unlinkable
   (an adversary may hold exchange records or network data), and "may be

@@ -1,4 +1,4 @@
-# Am I Linkable? — Specification
+# Am I Linkable? Specification
 
 Status: draft, updated 2026-10-13.
 
@@ -118,6 +118,16 @@ values were cross-checked against Blockchair and matched exactly.
 - Attribution: 3xpl is credited in the README and in the site footer.
 - The extraction logic is source-agnostic (it consumes signed per-address
   balance effects), so the source can change without touching matching.
+
+**ZecBlock public API** (<https://zecblock.com>), the live source since
+December 2026 (`DATA_SOURCE=zecblock`), after 3xpl stopped processing Zcash at
+block 3,684,206. `GET /v1/blocks/<height>` lists each transaction's transparent
+inputs and outputs, its fee and its value balance per pool; the adapter turns
+these into the same balance effects 3xpl gives (Sprout is the total value
+balance minus the named pools), and marks any transaction that does not add up
+as unknown. No key; requests are at least 500 ms apart and back off on 429 and
+5xx, honouring `Retry-After`. ZecBlock and 3xpl gave identical block hashes and
+events for blocks 3,684,000 to 3,684,206.
 
 **Scale-up paths**, if the sandbox becomes a bottleneck or disappears:
 

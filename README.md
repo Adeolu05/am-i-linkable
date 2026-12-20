@@ -74,7 +74,8 @@ The browser part is a script you can re-run: `node apps/web/scripts/privacy-audi
 ## Architecture
 
 ```
-3xpl  ── public Zcash blocks (JSON API + daily dumps)
+ZecBlock ── live Zcash blocks (public API)
+3xpl     ── history for the backfill (JSON API + daily dumps)
   │
   ▼
 collector (Node, on Railway)
@@ -111,8 +112,10 @@ your browser
   Paranoid mode avoids even that. Use Tor or a VPN if you need more.
 - **30-day window.** Older activity is not covered, and "nothing found" proves
   nothing about it. Movements of 0.001 ZEC or less (dust) are left out.
-- **One data source.** Chain data comes from 3xpl; if it is wrong or down, so
-  are we. 3xpl only ever sees our collector, never visitors.
+- **One data source at a time.** Live chain data comes from ZecBlock (it came
+  from 3xpl until 3xpl stopped processing Zcash at block 3,684,206 in December
+  2026). If the source is wrong or down, so are we. The source only ever sees
+  our collector, never visitors.
 - **A risk signal, not proof.** The heuristics use public amounts and timing
   only. Someone with exchange records or network data may know more; a "high
   risk" result means a pattern exists, not that anyone has linked you.
@@ -153,7 +156,8 @@ are covered in [docs/RUNNING.md](docs/RUNNING.md).
 - [docs/PRIOR_ART.md](docs/PRIOR_ART.md): the research above and related tools
 - [docs/BUILD_LOG.md](docs/BUILD_LOG.md): how it was built, step by step
 
-Public chain data from [3xpl](https://3xpl.com). Thank you to the 3xpl team.
+Public chain data from [ZecBlock](https://zecblock.com) and [3xpl](https://3xpl.com).
+Thank you to both teams.
 
 ## License
 

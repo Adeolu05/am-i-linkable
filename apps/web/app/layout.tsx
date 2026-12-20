@@ -56,6 +56,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <div className="flex flex-wrap justify-between gap-x-8 gap-y-2 border-t border-line pt-5 text-sm text-ink-muted">
             <p>
               Public chain data from{" "}
+              <a href="https://zecblock.com" rel="noreferrer noopener" className="lnk">
+                ZecBlock
+              </a>{" "}
+              and{" "}
               <a href="https://3xpl.com" rel="noreferrer noopener" className="lnk">
                 3xpl
               </a>

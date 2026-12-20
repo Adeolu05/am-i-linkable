@@ -197,6 +197,8 @@ fallback. On Vercel, keep the default build command (it runs `pnpm build` in
 
 ## Credits
 
-Public chain data comes from [3xpl](https://3xpl.com), via its free sandbox
-JSON API. Thank you to the 3xpl team.
+Live chain data comes from [ZecBlock](https://zecblock.com), via its free
+public API (`DATA_SOURCE=zecblock`). History before block 3,684,207 and the
+backfill come from [3xpl](https://3xpl.com), via its free sandbox JSON API.
+Thank you to both teams.
 
