@@ -186,8 +186,9 @@ export async function runCycle(opts: CycleOptions): Promise<CycleResult> {
         else if (sourceStalledAt !== null && rows.length === 0 && reorgFrom === null) snapshotSkipped = "source stalled, snapshot kept";
         else if (!due) snapshotSkipped = `snapshot due in ${Math.ceil((minMs - (now().getTime() - memory.lastSnapshotAt!)) / 60_000)} min`;
         else {
-          // Report the last block we really have, not a tip the source has only listed.
-          snapshot = await writeSnapshots(db, memory, now(), sourceStalledAt !== null ? (heldHeight ?? tip) : tip);
+          // Report the last block we really have, not the source's tip: while
+          // catching up or stalled the two can differ by thousands of blocks.
+          snapshot = await writeSnapshots(db, memory, now(), heldHeight ?? tip);
           await refreshAggregates(db, now(), snapshot.buckets.plan);
           memory.dirty = false;
           memory.lastSnapshotAt = now().getTime();

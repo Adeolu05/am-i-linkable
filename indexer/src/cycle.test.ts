@@ -247,6 +247,19 @@ describe("a source that lists blocks before processing them (3xpl at NU8)", () =
     const [row] = await db.select({ tip: snapshots.tipHeight }).from(snapshots).where(eq(snapshots.key, SHIELDS_SNAPSHOT_KEY));
     expect(row!.tip).toBe(999);
   });
+
+  it("reports the height it has reached, not the source tip, while catching up", async () => {
+    const chain = new FakeChain(1000);
+    await runCycle({ source: chain, openDb: handle, now: () => NOW, maxBlocksPerCycle: 5, snapshot: false });
+    // The source moves 15 blocks ahead; one cycle of 5 leaves the collector 10 behind.
+    for (let h = 1001; h <= 1015; h++) chain.put(h, "a");
+    chain.tip = 1015;
+    const r = await runCycle({ source: chain, openDb: handle, now: () => NOW, maxBlocksPerCycle: 5 });
+    expect(r).toMatchObject({ indexedHeight: 1005, tipHeight: 1015, behind: 10 });
+    expect(r.snapshot).not.toBeNull();
+    const [row] = await db.select({ tip: snapshots.tipHeight }).from(snapshots).where(eq(snapshots.key, SHIELDS_SNAPSHOT_KEY));
+    expect(row!.tip).toBe(1005);
+  });
 });
 
 describe("shields snapshot", () => {
