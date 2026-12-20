@@ -26,7 +26,7 @@ import { clearHash, readAmountHash, takeHandedAmount, type HashIntent } from "@/
 import { requestCount, useRequestLog } from "@/lib/requestLog";
 import { freshness, useShields } from "@/lib/useShields";
 import { pausedNotice } from "@/lib/freshness";
-import { crowdSummary } from "./asciiCrowd";
+import { crowdSummary } from "./crowdSummary";
 import { CrowdChart } from "./CrowdChart";
 import { Netlog } from "./Netlog";
 
