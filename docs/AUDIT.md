@@ -28,6 +28,14 @@ Everything else held on production, including no third-party requests, no
 cookies or storage, nothing in URLs or history, exactly one bucket request, and
 no CSP violations.
 
+**Update 21 Dec 2026 (commit `408f874`): the open item is closed.** Vercel's
+Next.js adapter writes the pages it serves to `.next/output/` instead of
+`.next/server/app/`, so the hash step found nothing and fell back. The build
+script now reads both folders; the Vercel build log shows `[csp] ok: every
+inline script is allowed by its hash`, and production serves `script-src
+'self'` plus 7 hashes on `/`, `/check`, `/linked` and the 404 page. All three
+pages were checked to load and run under it.
+
 ## 1. Browser
 
 | Item | Result | Evidence |
@@ -53,8 +61,8 @@ Set for every path in `apps/web/next.config.ts`. Verified on the documents by
 
 | Header | Result | Value / evidence |
 |---|---|---|
-| Content-Security-Policy | FIXED (was missing; live on Vercel) | `default-src 'self'; script-src 'self' 'sha256-…' (8 hashes; on Vercel for now `'self' 'unsafe-inline'`, see next row); style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; worker-src 'none'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-src 'none'; frame-ancestors 'none'` |
-| No `unsafe-inline` or `unsafe-eval` for scripts | **OPEN on Vercel** (FIXED locally) | Locally the CSP carries 8 script hashes and no `unsafe-inline`. On Vercel the build script runs (the live pages carry its 12-character build id), but its hash step fell back, so production currently serves `script-src 'self' 'unsafe-inline'`. Vercel builds through its own build adapter (for example, it serves chunks from `/_next/static/immutable/`), so its prerendered pages either sit somewhere else or differ between the two builds; the `[csp]` lines in the Vercel build log say which. Even with the fallback, scripts can only come from this origin and `connect-src 'self'` stops any script from sending data elsewhere. How it works: every page is static, so there is no per-request nonce. `apps/web/scripts/next.mjs` builds twice with one build id: the first build is read for the SHA-256 of each inline script (our animation gate and the scripts Next.js writes), and the second serves exactly those hashes. If the second build contains any inline script not in the list, or no hashes can be collected, or plain `next build` runs, scripts fall back to `'self' 'unsafe-inline'` with a warning in the build log, so a deploy never ships a page its own CSP would block. `privacy-audit.mjs` fails on that fallback, so it cannot go unnoticed. |
+| Content-Security-Policy | FIXED (was missing; live on Vercel) | `default-src 'self'; script-src 'self' 'sha256-…' (one per inline script, on Vercel too since 21 Dec 2026); style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; worker-src 'none'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-src 'none'; frame-ancestors 'none'` |
+| No `unsafe-inline` or `unsafe-eval` for scripts | FIXED (live on Vercel since 21 Dec 2026, commit `408f874`) | Production serves `script-src 'self'` plus one hash per inline script. It was open until then: Vercel builds through its own Next.js adapter, which writes the served pages to `.next/output/` (`functions/*.prerender-fallback.html`, `static/*.html`) rather than `.next/server/app/`, so the hash step found no pages and fell back to `'self' 'unsafe-inline'`. The build script now reads both folders. Even with the fallback, scripts can only come from this origin and `connect-src 'self'` stops any script from sending data elsewhere. How it works: every page is static, so there is no per-request nonce. `apps/web/scripts/next.mjs` builds twice with one build id: the first build is read for the SHA-256 of each inline script (our animation gate and the scripts Next.js writes), and the second serves exactly those hashes. If the second build contains any inline script not in the list, or no hashes can be collected, or plain `next build` runs, scripts fall back to `'self' 'unsafe-inline'` with a warning in the build log, so a deploy never ships a page its own CSP would block. `privacy-audit.mjs` fails on that fallback, so it cannot go unnoticed. |
 | The site works under the CSP | PASS | `privacy-audit.mjs` runs every kind of check under the CSP: "No Content-Security-Policy violations", "No script errors", and results render. |
 | `frame-ancestors 'none'` (+ `X-Frame-Options: DENY`) | FIXED | Both set. |
 | `Referrer-Policy: no-referrer` | PASS | Also set as `<meta name="referrer">` by the root layout. |
@@ -157,10 +165,6 @@ the CSP would block a request to any of them.
   timing heuristics to public chain data. "Low risk" does not mean unlinkable
   (an adversary may hold exchange records or network data), and "may be
   linkable" does not mean anyone has linked you.
-- **Inline scripts are allowed on Vercel for now.** Until the hash step works
-  in Vercel's build, production allows inline scripts (`'self'
-  'unsafe-inline'`). An injected inline script could run there, but it still
-  could not load code from, or send data to, any other origin.
 - **Inline styles are allowed.** `style-src` includes `'unsafe-inline'` for
   React's style attributes. This cannot run code or send data (every fetch is
   limited to this origin).

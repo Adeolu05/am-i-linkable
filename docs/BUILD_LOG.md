@@ -615,3 +615,14 @@ A light/dark toggle sits in the header. It starts from the device setting and
 a tap overrides it for the visit, across pages. It is not saved: storing it
 would put something in the browser, and the site stores nothing, so a reload
 goes back to the device setting.
+
+## 2026-12-21: Strict script policy on Vercel
+
+Production now serves `script-src 'self'` plus a hash per inline script, with
+no `'unsafe-inline'`, closing the last open audit item. Vercel builds Next.js
+through its own adapter, which writes the pages it serves to `.next/output/`
+(`functions/*.prerender-fallback.html` and `static/*.html`), so the hash step,
+which only read `.next/server/app/`, found nothing and fell back. The build
+script now reads both folders, and when it finds no pages it lists in the
+build log where they are. The Vercel log for `408f874` shows `[csp] ok`, and
+`/`, `/check` and `/linked` load and run under the new policy.
