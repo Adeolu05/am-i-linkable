@@ -4,7 +4,7 @@
 
 **Live: <https://am-i-linkable.vercel.app>** · Built for ZECATHON (Core & Tooling track) during the October 2026 build window.
 
-![Home page: live stats on how many recent withdrawals stood out](docs/img/home.png)
+![Home page: typing 10 ZEC lights up the 42 recent deposits it could be matched to](docs/img/home.png)
 
 ## The problem
 
@@ -37,16 +37,16 @@ every deposit from the last 30 days (the same file for everyone) and counts, on
 your device, how many recent deposits your amount could be matched to. You get
 a risk level, a crowd plot and concrete suggestions. **A check sends nothing.**
 
-![Before you move: 10 ZEC blends in with 42 recent deposits](docs/img/before-you-move.png)
+![Before you move: 20 ZEC is medium risk, with three ways to make it blend in](docs/img/before-you-move.png)
 
 ### Have I been linked?: `/linked`
 
 Paste a transparent address you have used (t1, t3 or TEX). Your browser
-hashes it with SHA-256 and downloads only the bucket its first 5 bits fall in:
-one of 32 buckets, each holding about 1,200 addresses or more (a k-anonymous
+hashes it with SHA-256 and downloads only the bucket its first few bits fall in:
+one of 16 buckets today, each holding at least 1,000 addresses (a k-anonymous
 lookup, like HaveIBeenPwned). It finds your address in the bucket locally and
 explains each deposit and withdrawal from the last 30 days in plain English,
-colour-coded by risk. **Paranoid mode** downloads all 32 buckets (about 3.1 MB),
+colour-coded by risk. **Paranoid mode** downloads every bucket (about 2.4 MB),
 so not even the bucket number is revealed.
 
 ![Have I been linked?: a report for a demo address](docs/img/have-i-been-linked.png)
@@ -81,7 +81,7 @@ ZecBlock ── live Zcash blocks (public API)
 collector (Node, on Railway)
   keeps the last 30 days of shield/unshield events in memory, follows the tip,
   handles reorgs, and builds compressed snapshot rows: the deposits file,
-  the stats and 32 address buckets (hashes only)
+  the stats and the address buckets (hashes only)
   │
   ▼
 Neon Postgres ── `snapshots` table (the website's role can only SELECT this table)
@@ -108,7 +108,8 @@ your browser
 ## Known limitations
 
 - **The host sees IP addresses and request times**, like any website. On
-  `/linked` it also sees the bucket number: your address is one of about 1,200.
+  `/linked` it also sees the bucket number: your address is one of at least
+  1,000 (about 1,800 today).
   Paranoid mode avoids even that. Use Tor or a VPN if you need more.
 - **30-day window.** Older activity is not covered, and "nothing found" proves
   nothing about it. Movements of 0.001 ZEC or less (dust) are left out.

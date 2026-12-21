@@ -7,9 +7,9 @@ checked. This page says exactly what that means and where the limits are.
 
 - **No address, and no hash of it.** For "Have I been linked?", your browser
   hashes your transparent address with SHA-256 and asks only for the bucket its
-  first few bits fall in (currently 5 bits: one bucket number out of 32). The
+  first few bits fall in (currently 4 bits: one bucket number out of 16). The
   address and its full hash stay on your device. In **paranoid mode** the
-  browser downloads all 32 buckets (about 3.1 MB), so the server cannot even
+  browser downloads every bucket (about 2.4 MB), so the server cannot even
   tell which bucket you were interested in. Shielded and unified addresses are
   explained in the page and nothing is sent at all.
 - **No planned amount.** For "Before you move", your browser downloads the
@@ -38,16 +38,19 @@ Every data file is static and the same for every visitor who requests it:
 
 Nothing in a response depends on who you are or on anything else you sent.
 
-## Anonymity set (live numbers, 22 October 2026)
+## Anonymity set (live numbers, 21 December 2026)
 
 | | |
 |---|---|
-| Transparent addresses with non-dust activity in the 30-day window | 39,903 |
-| Bits / buckets | 5 / 32 |
-| Smallest bucket | 1,186 addresses |
-| Largest bucket | 1,321 addresses |
-| One bucket download | about 90 KB gzip (largest 280 KB) |
-| Paranoid mode (every bucket) | about 3.1 MB |
+| Transparent addresses with non-dust activity in the 30-day window | 29,511 |
+| Bits / buckets | 4 / 16 |
+| Smallest bucket | 1,782 addresses |
+| Largest bucket | 1,933 addresses |
+| One bucket download | about 160 KB gzip on average |
+| Paranoid mode (every bucket) | about 2.4 MB |
+
+On 22 October 2026 there were 39,903 addresses in 32 buckets (5 bits, smallest
+1,186). Activity has fallen since, so the buckets merged to 16, each larger.
 
 The bit length is chosen automatically at each rebuild: the most buckets for
 which the smallest still holds at least 1,000 addresses. As activity grows the
