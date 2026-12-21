@@ -1,88 +1,78 @@
 import Link from "next/link";
-import { HomePrompt } from "@/components/HomePrompt";
-import { StatsStrip, StatsWindow } from "@/components/LiveStats";
-import { SectionHead } from "@/components/Panel";
+import { LivePool } from "@/components/LivePool";
+import { StatsStrip } from "@/components/LiveStats";
 
-// Three steps in order: download, match, read.
-const steps = [
-  ["The same file for everyone", "Your browser downloads every deposit into the shielded pools from the last 30 days. Everyone gets identical bytes."],
-  ["On your machine", "You type an amount. It is compared with those deposits right here in the page. Nothing is sent."],
-  ["Stand out or blend in", "You get a risk level, the matching deposits, and ways to lower the risk. A risk signal, not proof."],
-];
-
-const promises = ["Your amount never leaves your device", "No cookies, accounts or analytics", "No third-party requests, fonts or scripts", "Public chain data only"];
+const things = [
+  ["Amounts are public.", "Shielding hides who sent what. The amount and time you move in or out are still visible on the chain."],
+  ["Matching amounts link up.", "Withdraw the same amount you deposited, soon after, and the two can be connected by anyone watching."],
+  ["Crowds protect you.", "When many recent deposits share your amount, nobody can tell which one was yours."],
+] as const;
 
 export default function Home() {
   return (
-    <main className="page space-y-20 pt-14 min-[1400px]:space-y-28 min-[1400px]:pt-20">
-      <section className="grid items-start gap-12 lg:grid-cols-[1.05fr_0.95fr] min-[1400px]:grid-cols-[1.15fr_0.85fr] min-[1400px]:gap-20" aria-labelledby="hero">
-        <div className="min-w-0 space-y-7">
-          <p className="text-[15px] text-ink-muted">A Zcash privacy check that runs in your browser</p>
-          <h1 id="hero" className="serif text-[clamp(40px,5.4vw,84px)] leading-[1.02] tracking-[-0.015em]">
-            Checked here.
-            <br />
-            Sent nowhere.
-          </h1>
-          <p className="max-w-[52ch] text-[17px] leading-relaxed text-ink-muted min-[1400px]:text-[18px]">
-            Before you move ZEC out of a shielded pool, see whether the amount could be matched to a recent deposit. The
-            match runs on this machine; the privacy receipt on the check page proves it.
-          </p>
-          <HomePrompt />
-        </div>
-        <div className="min-w-0">
-          <StatsWindow />
-        </div>
-      </section>
+    <main>
+      <LivePool />
 
-      <StatsStrip />
+      <div className="page">
+        <StatsStrip />
+      </div>
 
-      <section id="how" aria-labelledby="how-title" className="scroll-mt-6">
-        <SectionHead id="how-title">How it works</SectionHead>
-        <ol className="cells">
-          {steps.map(([title, body], i) => (
-            <li key={title}>
-              <p className="label">Step {i + 1}</p>
-              <h3 className="serif mt-1.5 text-[21px]">{title}</h3>
-              <p className="mt-2 text-[15px] leading-relaxed text-ink-muted">{body}</p>
+      <section aria-labelledby="know" className="page pb-20 pt-24 min-[1400px]:pt-28">
+        <h2 id="know" className="serif text-[clamp(32px,3.4vw,46px)] leading-tight">
+          Three things to know
+        </h2>
+        <ol className="mt-10 grid gap-5 md:grid-cols-3">
+          {things.map(([title, body], i) => (
+            <li key={title} className="rounded-[var(--radius-sheet)] border border-line bg-sheet p-7">
+              <p className="serif text-[40px] leading-none text-accent">{i + 1}</p>
+              <h3 className="mt-5 text-[21px] font-semibold leading-snug">{title}</h3>
+              <p className="mt-2 leading-relaxed text-ink-muted">{body}</p>
             </li>
           ))}
         </ol>
       </section>
 
-      <section className="grid gap-10 lg:grid-cols-[1.25fr_1fr] min-[1400px]:gap-16">
-        <div aria-labelledby="promise">
-          <SectionHead id="promise">The privacy promise</SectionHead>
-          <p className="max-w-[60ch] text-[17px] leading-relaxed min-[1400px]:text-[18px]">
-            A privacy tool should not become a new leak. This site is built so its operators cannot learn what you check.
-          </p>
-          <ul className="mt-5 divide-y divide-line border-y border-line">
-            {promises.map((p) => (
-              <li key={p} className="flex items-baseline gap-3 py-3 text-[15px]">
-                <span className="text-risk-low" aria-hidden="true">
-                  ✓
-                </span>
-                {p}
-              </li>
-            ))}
-          </ul>
-        </div>
-        <Link
-          href="/linked"
-          prefetch={false}
-          className="sheet group flex flex-col justify-between gap-6 p-6 transition-colors hover:border-line-strong"
-          aria-labelledby="linked-card"
-        >
-          <div>
-            <h2 id="linked-card" className="serif text-[26px] leading-tight">
-              Have I been linked?
+      <section aria-labelledby="addr-h" className="page pb-24">
+        <div className="flex flex-wrap items-center gap-x-12 gap-y-6 rounded-2xl bg-ink p-8 text-bg sm:p-10">
+          <div className="min-w-0 flex-[999_1_420px]">
+            <p className="text-sm font-semibold opacity-75">Already moved ZEC?</p>
+            <h2 id="addr-h" className="serif mt-1.5 text-[clamp(28px,3vw,38px)] leading-tight">
+              Check an address you used
             </h2>
-            <p className="mt-3 text-[15px] leading-relaxed text-ink-muted">
-              Check a transparent address you already used, with a k-anonymous lookup: only a short hash prefix leaves
-              your device, and you get back a whole bucket of addresses to search locally.
+            <p className="mt-2 max-w-[60ch] leading-relaxed opacity-80">
+              See which of its deposits and withdrawals from the last 30 days stand out. Only a short code shared by over a thousand addresses ever leaves your device, or nothing at all in Paranoid mode.
             </p>
           </div>
-          <p className="text-[15px] font-semibold underline decoration-line-strong underline-offset-4 group-hover:decoration-ink">Check an address</p>
-        </Link>
+          <Link
+            href="/linked"
+            prefetch={false}
+            className="inline-flex min-h-12 flex-[1_1_220px] items-center justify-center rounded-[10px] bg-bg px-6 font-semibold text-ink hover:opacity-90"
+          >
+            Check an address
+          </Link>
+        </div>
+      </section>
+
+      <section id="privacy" aria-labelledby="proof-h" className="scroll-mt-6 border-y border-line">
+        <div className="page flex flex-wrap items-center gap-x-16 gap-y-6 py-20">
+          <p aria-hidden="true" className="serif text-[clamp(140px,16vw,220px)] leading-[0.8] text-risk-low">
+            0
+          </p>
+          <div className="min-w-0 flex-[1_1_420px]">
+            <h2 id="proof-h" className="serif text-[clamp(30px,3.2vw,42px)] leading-tight">
+              Zero requests when you press Check.
+            </h2>
+            <p className="mt-3 max-w-[56ch] text-[17px] leading-relaxed text-ink-muted">
+              Your amount never leaves your device. Every check comes with a privacy receipt: your browser&rsquo;s own list of every request the page made. No cookies, accounts or analytics.
+            </p>
+            <details className="explain mt-5 max-w-[56ch]">
+              <summary>How can that work?</summary>
+              <p className="mt-2 leading-relaxed text-ink-muted">
+                Everyone downloads the same file of recent deposits, so the download says nothing about you. The matching, including the pool above, happens in your browser.
+              </p>
+            </details>
+          </div>
+        </div>
       </section>
     </main>
   );

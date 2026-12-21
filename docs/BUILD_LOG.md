@@ -584,3 +584,29 @@ ASCII art. Light by default with a dark scheme that follows the system. Fonts
 (Spectral, Public Sans, IBM Plex Mono) are still downloaded at build time and
 served from this site, so no font CDN sees visitors. Pages, wording, features
 and every privacy behaviour are unchanged.
+
+## 2026-12-21: The live pool
+
+The home page now opens on the data itself. Type an amount and the last 30
+days of deposits appear as a field of dots, with every matching deposit lit up
+and joined to "You" by a thread, so one thread means you stand out and a dense
+fan means you blend in. The count, the risk level and a one-line explanation
+update as you type, all on your device. "See what to do" opens the check page,
+which now leads with what the result means and three ways to improve it (a
+common amount, waiting, or splitting), and keeps the chart, the matches and
+the data behind a "details" toggle. Dark by default with a light scheme that
+follows the system; nothing is stored.
+
+Privacy is unchanged: the home page downloads the same deposits file as the
+check page (identical bytes for everyone), the amount is handed over in memory
+and never in a URL, and a check still sends zero requests. The privacy audit
+passes on a production build (33 of 33).
+
+Two bugs found along the way and fixed with tests:
+
+- Checking some amounts (for example 0.73891895 ZEC) crashed the check page.
+  The crowd chart's range was 5% of the amount, which is not always a whole
+  number of zatoshis, and formatting it as ZEC threw. The range is now rounded.
+- The pool drew one fewer match than the check counted when the data was a
+  day old, because it cut its window at 30 days before now rather than using
+  the whole snapshot. It now draws exactly the deposits the check counts.

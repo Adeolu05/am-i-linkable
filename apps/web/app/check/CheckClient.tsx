@@ -15,37 +15,26 @@ import {
   pickCommonExample,
   pickRiskyExample,
   riskFor,
+  COMMON_SET_SIZE,
   type CheckResult,
-  type Risk,
   type ShieldIndex,
 } from "@ail/core";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Prompt } from "@/components/Prompt";
-import { Panel } from "@/components/Panel";
+import { PoolCanvas } from "@/components/PoolCanvas";
 import { clearHash, readAmountHash, takeHandedAmount, type HashIntent } from "@/lib/amountHash";
 import { requestCount, useRequestLog } from "@/lib/requestLog";
 import { freshness, useShields } from "@/lib/useShields";
 import { pausedNotice } from "@/lib/freshness";
+import { poolLayout } from "@/lib/pool";
+import { RISK_LABEL, RISK_TONE, headline } from "@/lib/verdict";
 import { crowdSummary } from "./crowdSummary";
 import { CrowdChart } from "./CrowdChart";
 import { Netlog } from "./Netlog";
 
 type Shown = { result: CheckResult; amount: string; at: number; key: number };
 
-const RISK: Record<Risk, { label: string; text: string; border: string; cells: number }> = {
-  high: { label: "High risk", text: "text-risk-high", border: "border-risk-high", cells: 3 },
-  medium: { label: "Medium risk", text: "text-risk-medium", border: "border-risk-medium", cells: 2 },
-  low: { label: "Low risk", text: "text-risk-low", border: "border-risk-low", cells: 1 },
-};
-
 const POOL: Record<string, string> = { sprout: "Sprout", sapling: "Sapling", orchard: "Orchard", ironwood: "Ironwood" };
-
-function verdict(r: Extract<CheckResult, { kind: "result" }>): string {
-  if (r.anonymitySet === 0) return "No recent deposit matches this amount.";
-  if (r.risk === "high") return "This withdrawal may be linkable to a recent deposit.";
-  if (r.risk === "medium") return "This withdrawal may be linkable, though the link is weaker.";
-  return "This withdrawal blends in with many recent deposits.";
-}
 
 const plain = (z: number) => formatZec(z).replace(/,/g, "");
 const reduceMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -198,9 +187,9 @@ export function CheckClient() {
 
 function Fact({ label, children, tone = "text-ink" }: { label: string; children: React.ReactNode; tone?: string }) {
   return (
-    <div>
+    <div className="min-w-0 px-5 py-4 sm:px-7">
       <dt className="label">{label}</dt>
-      <dd className={`serif mt-1 text-[26px] leading-tight ${tone}`}>{children}</dd>
+      <dd className={`serif mt-1 text-[clamp(26px,2.6vw,34px)] leading-tight ${tone}`}>{children}</dd>
     </div>
   );
 }
@@ -221,162 +210,209 @@ function Result({
   onTry: (zat: number) => void;
 }) {
   const { result, amount } = shown;
-  const sinceBad = since !== null && since > 0;
-  const panel = (children: React.ReactNode) => (
-    <Panel
-      title={`Result for ${amount} ZEC`}
-      status={`Requests since check: ${since ?? 0}`}
-      statusClassName={sinceBad ? "font-semibold text-risk-high" : "text-ink-muted"}
-      aria-label="Result"
-    >
-      {children}
-    </Panel>
+  const strip = useMemo(
+    () => (result.kind === "result" ? poolLayout(index, shown.at, result.amountZat, { maxIdle: 260, maxHits: 80 }) : null),
+    [index, shown.at, result],
   );
 
   if (result.kind !== "result") {
-    return panel(<p className="px-5 py-5 text-ink-muted">{result.message}</p>);
+    return (
+      <section aria-label="Result" className="rounded-[var(--radius-sheet)] border border-line bg-sheet p-6">
+        <p className="text-ink-muted">{result.message}</p>
+      </section>
+    );
   }
 
-  const style = RISK[result.risk];
+  const tone = RISK_TONE[result.risk];
   const newestAge = result.matches[0]?.ageMs ?? null;
   const crowd = crowdAround(index, result.amountZat, shown.at);
   const { wait, commonAmounts, split } = result.suggestions;
   const firstBetter = wait?.find((w) => w.risk !== result.risk);
+  const best = commonAmounts?.[0];
+  const n = result.anonymitySet;
 
   return (
-    <div className="space-y-10">
+    <div className="space-y-12">
       {note && <p className="text-sm text-ink-muted">{note}</p>}
-      {panel(
-        <>
-          <div className={`finding mx-5 mt-5 ${style.border}`}>
-            <p className={`risk text-[15px] font-semibold ${style.text}`}>
-              <i />
-              {style.label}
-            </p>
-            <p className="serif mt-1.5 text-[clamp(22px,2.6vw,28px)] leading-snug">{verdict(result)}</p>
+
+      <section aria-label="Result" className="overflow-hidden rounded-[var(--radius-sheet)] border border-line bg-sheet">
+        <div className="px-5 pb-6 pt-6 sm:px-8 sm:pt-8">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm font-semibold text-ink-muted">What this means for you</p>
+            <p className={`text-sm ${since !== null && since > 0 ? "font-semibold text-risk-high" : "text-ink-muted"}`}>Requests since check: {since ?? 0}</p>
           </div>
+          <p className={`badge mt-4 ${tone.bg} ${tone.text}`}>
+            <i />
+            {RISK_LABEL[result.risk]}
+          </p>
+          <h2 className="serif mt-4 max-w-[24ch] text-[clamp(28px,3.2vw,42px)] leading-[1.12]">{headline(result)}</h2>
+          <div className="mt-3 max-w-[64ch] space-y-1.5 text-[16px] leading-relaxed text-ink-muted sm:text-[17px]">
+            {result.reasons.map((r) => (
+              <p key={r}>{r}</p>
+            ))}
+          </div>
+          <details className="explain mt-4">
+            <summary>What does linkable mean?</summary>
+            <p className="mt-2 max-w-[60ch] text-[15px] leading-relaxed text-ink-muted">
+              A withdrawal is linkable when it can be matched to the deposit that likely paid for it, because the amount and timing fit and few other deposits do.
+            </p>
+          </details>
+        </div>
+        {strip && (
+          <div className="border-t border-line">
+            <PoolCanvas
+              layout={strip}
+              risk={result.risk}
+              height={120}
+              dotScale={0.85}
+              label={`Deposits from the last 30 days; ${n.toLocaleString("en-US")} match ${amount} ZEC and are joined to you by a thread.`}
+            />
+          </div>
+        )}
+        <dl className="grid grid-cols-2 border-t border-line sm:grid-cols-3 [&>*+*]:border-l [&>*+*]:border-line max-sm:[&>*:nth-child(3)]:col-span-2 max-sm:[&>*:nth-child(3)]:border-l-0 max-sm:[&>*:nth-child(3)]:border-t">
+          <Fact label="Matching deposits" tone={tone.text}>
+            {n.toLocaleString("en-US")}
+          </Fact>
+          <Fact label="Newest match" tone={tone.text}>
+            {newestAge === null ? "None" : `${describeAge(newestAge)} ago`}
+          </Fact>
+          <Fact label="To blend in, aim for" tone="text-risk-low">
+            {COMMON_SET_SIZE}+
+          </Fact>
+        </dl>
+      </section>
 
-          <dl className="grid grid-cols-2 gap-x-6 gap-y-5 px-5 py-6 sm:grid-cols-3">
-            <Fact label="Matching deposits" tone={style.text}>
-              {result.anonymitySet.toLocaleString("en-US")}
-            </Fact>
-            <Fact label="Exact amount" tone={style.text}>
-              {result.exactCount.toLocaleString("en-US")}
-            </Fact>
-            <Fact label="Newest match" tone={style.text}>
-              {newestAge === null ? "None" : `${describeAge(newestAge)} ago`}
-            </Fact>
-          </dl>
-
-          {result.reasons.length > 0 && (
-            <ul className="mx-5 space-y-1.5 border-t border-line pt-4 text-[15px] leading-relaxed">
-              {result.reasons.map((r) => (
-                <li key={r}>{r}</li>
+      {result.risk === "low" ? (
+        <section className="rounded-[var(--radius-sheet)] bg-risk-low-bg px-6 py-5 text-risk-low">
+          <h2 className="text-lg font-semibold">Nothing to change.</h2>
+          <p className="mt-1 text-ink">
+            {n >= COMMON_SET_SIZE
+              ? `${n.toLocaleString("en-US")} recent deposits share this amount, so yours does not stand out.`
+              : "There is no recent deposit this withdrawal could easily be tied to."}{" "}
+            Withdrawing it on its own, to an address you haven&rsquo;t used, keeps it that way.
+          </p>
+        </section>
+      ) : (
+        <section aria-labelledby="todo">
+          <h2 id="todo" className="serif text-[clamp(26px,2.6vw,34px)]">
+            What to do next
+          </h2>
+          <p className="mt-1 text-ink-muted">Pick whichever suits you. Each one makes the link weaker.</p>
+          <div className="mt-5 grid gap-4 md:grid-cols-[repeat(auto-fit,minmax(220px,1fr))]">
+            {best && (
+              <article className="flex flex-col gap-2 rounded-[var(--radius-sheet)] border-[1.5px] border-risk-low bg-sheet p-6">
+                <p className="text-[13px] font-bold text-risk-low">Best option</p>
+                <h3 className="text-[19px] font-semibold">Withdraw {formatZec(best.amountZat)} ZEC instead</h3>
+                <p className="flex-1 leading-relaxed text-ink-muted">
+                  {best.anonymitySet.toLocaleString("en-US")} recent deposits match it, so yours hides in the crowd. Leave the rest shielded.
+                </p>
+                <button type="button" className="btn btn-fill btn-sm mt-2 self-start" onClick={() => onTry(best.amountZat)}>
+                  Check {formatZec(best.amountZat)} ZEC
+                </button>
+              </article>
+            )}
+            {firstBetter && (
+              <article className="flex flex-col gap-2 rounded-[var(--radius-sheet)] border border-line bg-sheet p-6">
+                <p className={`text-[13px] font-bold ${RISK_TONE[firstBetter.risk].text}`}>Takes time</p>
+                <h3 className="text-[19px] font-semibold">
+                  Wait {firstBetter.afterDays} day{firstBetter.afterDays === 1 ? "" : "s"}
+                </h3>
+                <p className="flex-1 leading-relaxed text-ink-muted">
+                  A bigger gap after the matching deposit weakens the timing link. After that, this amount is {firstBetter.risk} risk.
+                </p>
+              </article>
+            )}
+            {split && (
+              <article className="flex flex-col gap-2 rounded-[var(--radius-sheet)] border border-line bg-sheet p-6">
+                <p className="text-[13px] font-bold text-ink-muted">More steps</p>
+                <h3 className="text-[19px] font-semibold">Split it up</h3>
+                <p className="flex-1 leading-relaxed text-ink-muted">
+                  Send {split.map((p) => `${formatZec(p.amountZat)} ZEC`).join(" and ")} hours or days apart, to different addresses, so no part matches the deposit.
+                </p>
+              </article>
+            )}
+            {!best && !firstBetter && !split && (
+              <p className="text-ink-muted md:col-span-3">No simple alternative was found in the data. Waiting and choosing a rounder amount usually help.</p>
+            )}
+          </div>
+          {commonAmounts && commonAmounts.length > 1 && (
+            <p className="mt-4 text-sm text-ink-muted">
+              Other common amounts nearby:{" "}
+              {commonAmounts.slice(1).map((c, i) => (
+                <span key={c.amountZat}>
+                  {i > 0 && ", "}
+                  <button type="button" className="lnk text-ink" onClick={() => onTry(c.amountZat)}>
+                    {formatZec(c.amountZat)} ZEC
+                  </button>{" "}
+                  ({c.anonymitySet.toLocaleString("en-US")} deposits)
+                </span>
               ))}
-            </ul>
+              .
+            </p>
           )}
+        </section>
+      )}
 
-          <div className="mx-5 mt-6 border-t border-line pt-5">
+      {result.risk !== "low" && <WaitTable anonymitySet={n} newestAgeMs={newestAge} />}
+
+      <details className="group rounded-[var(--radius-sheet)] border border-line bg-sheet px-5 sm:px-7">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-5 font-semibold [&::-webkit-details-marker]:hidden">
+          The details behind this result
+          <span className="text-sm font-medium text-ink-muted group-open:hidden">Show</span>
+          <span className="hidden text-sm font-medium text-ink-muted group-open:inline">Hide</span>
+        </summary>
+        <div className="space-y-8 border-t border-line pb-7 pt-6">
+          <div>
             <h3 className="text-[15px] font-semibold">The crowd around your amount</h3>
             <p className="mt-1 text-sm text-ink-muted">
-              {loaded.toLocaleString("en-US")} deposits from the last 30 days, the same file for everyone. Match zone:{" "}
-              {amount} to {formatZec(result.amountZat + FEE_BAND_ZAT)} ZEC.
+              {loaded.toLocaleString("en-US")} deposits from the last 30 days, the same file for everyone. Match zone: {amount} to {formatZec(result.amountZat + FEE_BAND_ZAT)} ZEC.
             </p>
             <div className="mt-4">
               <CrowdChart crowd={crowd} amountZat={result.amountZat} risk={result.risk} />
             </div>
-            <p className="mt-4 pb-5 text-[15px] leading-relaxed">{crowdSummary(crowd, amount)}</p>
+            <p className="mt-4 leading-relaxed">{crowdSummary(crowd, amount)}</p>
           </div>
-        </>,
-      )}
-
-      {result.risk !== "low" && (
-        <div className="grid gap-10 md:grid-cols-[1.3fr_1fr]">
-          <section aria-labelledby="todo">
-            <h2 id="todo" className="serif text-[22px]">
-              What you can do
-            </h2>
-            <ul className="mt-3 divide-y divide-line border-y border-line">
-              {firstBetter && (
-                <li className="flex items-center justify-between gap-3 py-3.5">
-                  <div>
-                    <p className="font-semibold">Wait {firstBetter.afterDays} days</p>
-                    <p className="mt-0.5 text-sm text-ink-muted">
-                      Risk drops to <span className={RISK[firstBetter.risk].text}>{firstBetter.risk}</span> for this amount.
-                    </p>
-                  </div>
-                  <span className={`risk text-sm font-medium ${RISK[firstBetter.risk].text}`}>
-                    <i />
-                    {firstBetter.risk}
-                  </span>
-                </li>
-              )}
-              {commonAmounts?.slice(0, 2).map((c) => (
-                <li key={c.amountZat} className="flex items-center justify-between gap-3 py-3.5">
-                  <div className="min-w-0">
-                    <p className="font-semibold">Withdraw {formatZec(c.amountZat)} ZEC instead</p>
-                    <p className="mt-0.5 text-sm text-ink-muted">
-                      {c.anonymitySet.toLocaleString("en-US")} others withdrew it. Leave the rest shielded.
-                    </p>
-                  </div>
-                  <button type="button" className="btn btn-sm" onClick={() => onTry(c.amountZat)}>
-                    Check
-                  </button>
-                </li>
-              ))}
-              {split && (
-                <li className="py-3.5">
-                  <p className="font-semibold">Split into {split.map((s) => `${formatZec(s.amountZat)}`).join(" + ")} ZEC</p>
-                  <p className="mt-0.5 text-sm text-ink-muted">Send the parts hours or days apart, to different addresses.</p>
-                </li>
-              )}
-              {!firstBetter && !commonAmounts && !split && <li className="py-3.5 text-ink-muted">No simple alternative found in the data.</li>}
-            </ul>
-          </section>
-          <WaitTable anonymitySet={result.anonymitySet} newestAgeMs={newestAge} />
+          {result.matches.length > 0 && (
+            <div>
+              <h3 className="text-[15px] font-semibold">
+                {n > result.matches.length ? `The newest ${result.matches.length} matching deposits` : "Matching deposits"}
+              </h3>
+              <div className="mt-3 overflow-x-auto">
+                <table className="w-full border-y border-line text-left text-sm sm:text-[15px]">
+                  <thead className="text-sm text-ink-muted">
+                    <tr className="border-b border-line">
+                      <th scope="col" className="py-2.5 pr-4 font-medium">When</th>
+                      <th scope="col" className="py-2.5 pr-4 font-medium">Amount</th>
+                      <th scope="col" className="py-2.5 pr-4 font-medium">Pool</th>
+                      <th scope="col" className="py-2.5 font-medium">Transaction</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-line">
+                    {result.matches.map((m, i) => (
+                      <tr key={`${m.txidPrefix}-${i}`}>
+                        <td className="py-2.5 pr-4 text-ink-muted">
+                          <time dateTime={new Date(m.time).toISOString()} title={new Date(m.time).toUTCString()}>
+                            {describeAge(m.ageMs)} ago
+                          </time>
+                        </td>
+                        <td className="py-2.5 pr-4 tabular-nums">
+                          {formatZec(m.amountZat)}
+                          {m.kind === "near" && <span className="block text-[13px] text-ink-muted sm:ml-1 sm:inline">(+{formatZec(m.differenceZat)})</span>}
+                        </td>
+                        <td className="py-2.5 pr-4">{POOL[m.pool] ?? m.pool}</td>
+                        <td className="break-all py-2.5 font-mono text-[12px] text-ink-muted sm:text-[13px]">{m.txidPrefix}…</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <p className="mt-3 max-w-[72ch] text-sm leading-relaxed text-ink-muted">
+                Transaction IDs show their first 12 characters. We don&rsquo;t link to block explorers: opening one would tell that site which transaction you&rsquo;re interested in. Compare this ID with the one in your wallet.
+              </p>
+            </div>
+          )}
         </div>
-      )}
-
-      {result.matches.length > 0 && result.risk !== "low" && (
-        <section aria-labelledby="matches">
-          <h2 id="matches" className="serif text-[22px]">
-            Matching deposits
-          </h2>
-          <div className="mt-3 overflow-x-auto">
-            <table className="w-full border-y border-line text-left text-sm sm:text-[15px]">
-              <thead className="text-sm text-ink-muted">
-                <tr className="border-b border-line">
-                  <th scope="col" className="py-2.5 pr-4 font-medium">When</th>
-                  <th scope="col" className="py-2.5 pr-4 font-medium">Amount</th>
-                  <th scope="col" className="py-2.5 pr-4 font-medium">Pool</th>
-                  <th scope="col" className="py-2.5 font-medium">Transaction</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line">
-                {result.matches.map((m, i) => (
-                  <tr key={`${m.txidPrefix}-${i}`}>
-                    <td className="py-2.5 pr-4 text-ink-muted">
-                      <time dateTime={new Date(m.time).toISOString()} title={new Date(m.time).toUTCString()}>
-                        {describeAge(m.ageMs)} ago
-                      </time>
-                    </td>
-                    <td className="py-2.5 pr-4 tabular-nums">
-                      {formatZec(m.amountZat)}
-                      {m.kind === "near" && <span className="block text-[13px] text-ink-muted sm:ml-1 sm:inline">(+{formatZec(m.differenceZat)})</span>}
-                    </td>
-                    <td className="py-2.5 pr-4">{POOL[m.pool] ?? m.pool}</td>
-                    <td className="break-all py-2.5 font-mono text-[12px] text-ink-muted sm:text-[13px]">{m.txidPrefix}…</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <p className="mt-3 max-w-[72ch] text-sm leading-relaxed text-ink-muted">
-            Transaction IDs show their first 12 characters. We don&rsquo;t link to block explorers: opening one would
-            tell that site which transaction you&rsquo;re interested in. Compare this ID with the one in your wallet.
-          </p>
-        </section>
-      )}
+      </details>
 
       <p className="max-w-[72ch] text-sm leading-relaxed text-ink-muted">{result.caveat}</p>
     </div>
@@ -392,24 +428,19 @@ function WaitTable({ anonymitySet, newestAgeMs }: { anonymitySet: number; newest
   }));
   return (
     <section aria-labelledby="wait-title">
-      <h2 id="wait-title" className="serif text-[22px]">
+      <h2 id="wait-title" className="serif text-[24px]">
         If you wait
       </h2>
-      <ol className="mt-3 divide-y divide-line border-y border-line">
+      <ol className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
         {steps.map((s) => (
-          <li key={s.label} className="grid grid-cols-[1fr_auto_5rem] items-center gap-4 py-2.5">
-            <span>{s.label}</span>
-            <span className={`meter ${RISK[s.risk].text}`} aria-hidden="true">
-              {[0, 1, 2].map((c) => (
-                <i key={c} className={c < RISK[s.risk].cells ? "on" : ""} />
-              ))}
-            </span>
-            <span className={`text-right font-medium ${RISK[s.risk].text}`}>{s.risk}</span>
+          <li key={s.label} className={`rounded-[10px] px-4 py-3 ${RISK_TONE[s.risk].bg}`}>
+            <p className="text-[13px] text-ink-muted">{s.label}</p>
+            <p className={`font-bold ${RISK_TONE[s.risk].text}`}>{RISK_LABEL[s.risk].replace(" risk", "")}</p>
           </li>
         ))}
       </ol>
       <p className="mt-3 text-sm leading-relaxed text-ink-muted">
-        Waiting weakens timing links. Someone who keeps full history can still match a unique amount.
+        Waiting weakens timing links. Someone who keeps full history can still match a unique amount, so a common amount helps most.
       </p>
     </section>
   );

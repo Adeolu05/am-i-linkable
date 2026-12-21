@@ -51,6 +51,15 @@ export function Netlog({
       aria-labelledby="receipt"
     >
       <div className="px-5 pb-5 pt-4 text-sm">
+        {since !== null && (
+          <div className="mb-5">
+            <p className={`serif text-[72px] leading-[0.85] ${sinceTone}`}>{since}</p>
+            <p className="mt-2 text-[15px] font-semibold text-ink">
+              request{since === 1 ? "" : "s"} since you pressed Check
+            </p>
+            {expectNone && since === 0 && <p className="mt-1 text-[15px] text-ink-muted">Your {subject} never left your device.</p>}
+          </div>
+        )}
         {summary && (
           <p className="mb-4 border-l-2 border-accent bg-panel px-3 py-2 leading-relaxed text-ink" aria-live="polite">
             {summary}

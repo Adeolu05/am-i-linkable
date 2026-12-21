@@ -14,7 +14,9 @@ checked. This page says exactly what that means and where the limits are.
   explained in the page and nothing is sent at all.
 - **No planned amount.** For "Before you move", your browser downloads the
   same dataset of recent shielding events that everyone gets, and compares your
-  amount locally. The amount is never sent anywhere.
+  amount locally. The amount is never sent anywhere. The home page loads the
+  same dataset to draw the live pool, and when you press "See what to do" the
+  amount moves to the check page in memory, never in the address bar.
 
 ## All matching happens in your browser
 

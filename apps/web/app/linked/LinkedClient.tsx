@@ -19,6 +19,7 @@ import {
 import { useEffect, useId, useRef, useState } from "react";
 import { Prompt } from "@/components/Prompt";
 import { Panel } from "@/components/Panel";
+import { RISK_TONE } from "@/lib/verdict";
 import { fetchAllBuckets, fetchBucket, formatMB, loadPlan, PlanChanged } from "@/lib/buckets";
 import { requestCount, useRequestLog } from "@/lib/requestLog";
 import { Netlog } from "../check/Netlog";
@@ -238,12 +239,19 @@ function Report({ outcome, since }: { outcome: Outcome; since: number | null }) 
     <div className="space-y-10">
       {panel(
         <>
-          <div className={`finding mx-5 mt-5 ${style.border}`}>
-            <p className={`risk text-[15px] font-semibold ${style.text}`}>
+          <div className="px-5 pt-6 sm:px-7">
+            <p className="text-sm font-semibold text-ink-muted">What this means for you</p>
+            <p className={`badge mt-4 ${RISK_TONE[overall].bg} ${style.text}`}>
               <i />
               {style.label}
             </p>
-            <p className="serif mt-1.5 text-[clamp(22px,2.6vw,28px)] leading-snug">{VERDICT[overall]}</p>
+            <h2 className="serif mt-4 max-w-[26ch] text-[clamp(26px,3vw,38px)] leading-[1.15]">{VERDICT[overall]}</h2>
+            <details className="explain mt-4">
+              <summary>What does linkable mean?</summary>
+              <p className="mt-2 max-w-[60ch] text-[15px] leading-relaxed text-ink-muted">
+                A move is linkable when its deposit and withdrawal can be matched by amount and timing, because few other deposits or withdrawals fit.
+              </p>
+            </details>
           </div>
           <dl className="grid grid-cols-2 gap-x-6 gap-y-5 px-5 py-6 sm:grid-cols-4">
             {(

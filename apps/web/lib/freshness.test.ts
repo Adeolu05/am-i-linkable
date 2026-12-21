@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pausedNotice, PAUSED_MS } from "./freshness";
+import { freshness, pausedNotice, PAUSED_MS, snapshotAge } from "./freshness";
 
 describe("pausedNotice", () => {
   const at = "2026-12-16T22:55:29.535Z";
@@ -35,5 +35,17 @@ describe("pausedNotice", () => {
 
   it("ignores an unreadable timestamp", () => {
     expect(pausedNotice("not a date", null, t)).toBeNull();
+  });
+});
+
+describe("freshness", () => {
+  const at = Date.UTC(2026, 11, 20, 12);
+  it("agrees with the nav's short form", () => {
+    const made = new Date(at - (23 * 60 + 50) * 60_000).toISOString();
+    expect(freshness(made, at)).toBe("updated 23 hours ago");
+    expect(snapshotAge(made, at)).toBe("23h old");
+  });
+  it("switches to days after two days, like the nav", () => {
+    expect(freshness(new Date(at - 3 * 86_400_000).toISOString(), at)).toBe("updated 3 days ago");
   });
 });

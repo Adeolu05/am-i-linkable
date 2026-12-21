@@ -1,11 +1,11 @@
 @import "tailwindcss";
 
 /*
- * Design tokens: "Privacy report" (December 2026). Each check reads like a
- * short findings report: one column, hairline rules, a serif for headings and
- * verdicts, a plain sans for everything else. Light by default; dark follows
- * the system setting. Tailwind turns each token into utilities, e.g.
- * --color-ink -> text-ink.
+ * Design tokens: "Live pool" (December 2026). Dark first, built around one
+ * idea: every deposit is a dot, and a withdrawal that matches one is joined to
+ * it by a thread. A serif for headings and verdicts, a plain sans for the rest.
+ * Light follows the system setting. Tailwind turns each token into utilities,
+ * e.g. --color-ink -> text-ink.
  */
 @theme {
   --font-serif: var(--font-spectral), ui-serif, Georgia, serif;
@@ -13,51 +13,55 @@
   /* Only for addresses, hashes and transaction IDs. */
   --font-mono: var(--font-plex-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  /* Surfaces: cool mineral paper and a lighter sheet for results. */
-  --color-bg: #edf0ee;
-  --color-sheet: #fbfcfb;
-  --color-panel: #e4e9e6;
+  /* Surfaces: a deep green-black ground, raised cards, a slightly lighter panel. */
+  --color-bg: #0c110f;
+  --color-sheet: #121a17;
+  --color-panel: #1a2420;
 
-  /* Text. ink and ink-muted pass 4.5:1 on every surface; dim is decoration only. */
-  --color-ink: #16201c;
-  --color-ink-muted: #56635d;
-  --color-dim: #aeb8b3;
+  /* Text. ink and ink-muted pass 4.5:1 on every surface; dim is for idle dots and rules only. */
+  --color-ink: #e8eee9;
+  --color-ink-muted: #9aa8a1;
+  --color-dim: #34433c;
 
-  /* Zcash gold: your amount on the chart, focus, the one highlight. Never body text on light. */
+  /* Zcash gold: focus, numbering, the current page. Never body text on light. */
   --color-accent: #f4b728;
   --color-accent-ink: #16201c;
 
-  --color-line: #d3dad6;
-  --color-line-strong: #b4bfb9;
+  --color-line: #24302b;
+  --color-line-strong: #3a4a43;
 
-  /* Risk, always paired with a word. */
-  --color-risk-high: #b0283f;
-  --color-risk-medium: #8a5a00;
-  --color-risk-low: #1e6b57;
+  /* Risk, always paired with a word; each has a tint for badges and panels. */
+  --color-risk-high: #ff7a8c;
+  --color-risk-medium: #f0b545;
+  --color-risk-low: #4fd1a5;
+  --color-risk-high-bg: #3a1920;
+  --color-risk-medium-bg: #382c12;
+  --color-risk-low-bg: #123327;
 
-  --radius-sheet: 6px;
+  --radius-sheet: 14px;
 }
 
-@media (prefers-color-scheme: dark) {
+@media (prefers-color-scheme: light) {
   :root {
-    --color-bg: #0f1412;
-    --color-sheet: #161d1a;
-    --color-panel: #1d2622;
-    --color-ink: #e6ece8;
-    --color-ink-muted: #9aa8a1;
-    --color-dim: #46524c;
-    --color-accent: #f4b728;
-    --color-accent-ink: #16201c;
-    --color-line: #26302b;
-    --color-line-strong: #3a4640;
-    --color-risk-high: #ff8a9a;
-    --color-risk-medium: #e9b44c;
-    --color-risk-low: #5cc7a6;
+    --color-bg: #edf0ee;
+    --color-sheet: #fbfcfb;
+    --color-panel: #e4e9e6;
+    --color-ink: #16201c;
+    --color-ink-muted: #56635d;
+    --color-dim: #c3ccc7;
+    --color-line: #d3dad6;
+    --color-line-strong: #b4bfb9;
+    --color-risk-high: #b0283f;
+    --color-risk-medium: #8a5a00;
+    --color-risk-low: #1e6b57;
+    --color-risk-high-bg: #f6e3e6;
+    --color-risk-medium-bg: #f5ead3;
+    --color-risk-low-bg: #dcebe5;
   }
 }
 
 :root {
-  color-scheme: light dark;
+  color-scheme: dark light;
 }
 
 body {
@@ -148,13 +152,14 @@ body {
 /* ---------- Buttons and links ---------- */
 
 .btn {
+  min-height: 44px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
   padding: 10px 18px;
-  border: 1px solid var(--color-ink);
-  border-radius: 4px;
+  border: 1px solid var(--color-line-strong);
+  border-radius: 10px;
   background: transparent;
   color: var(--color-ink);
   font-size: 15px;
@@ -169,14 +174,17 @@ body {
   background: var(--color-panel);
 }
 .btn-fill {
+  border-color: var(--color-ink);
   background: var(--color-ink);
-  color: var(--color-sheet);
+  color: var(--color-bg);
 }
 .btn-fill:hover:not(:disabled) {
   background: var(--color-ink-muted);
+  border-color: var(--color-ink-muted);
 }
 .btn-sm {
-  padding: 6px 12px;
+  min-height: 40px;
+  padding: 6px 14px;
   font-size: 14px;
 }
 .btn:disabled {
@@ -227,6 +235,50 @@ body {
   height: 9px;
   border-radius: 999px;
   background: currentColor;
+}
+
+/* A risk badge: a pill in the risk tint with a dot and a word. */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.badge > i {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: currentColor;
+}
+
+/* A "what does this mean?" disclosure: a small question that opens one plain sentence. */
+.explain > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  list-style: none;
+  font-size: 14px;
+  font-weight: 600;
+}
+.explain > summary::-webkit-details-marker {
+  display: none;
+}
+.explain > summary::before {
+  content: "?";
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid currentColor;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
 }
 
 /* The finding: a verdict sentence with a rule beside it; a border-risk-* class sets its colour. */

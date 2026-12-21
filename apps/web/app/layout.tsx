@@ -20,9 +20,9 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#edf0ee" },
-    { media: "(prefers-color-scheme: dark)", color: "#0f1412" },
+    { media: "(prefers-color-scheme: dark)", color: "#0c110f" },
   ],
-  colorScheme: "light dark",
+  colorScheme: "dark light",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -38,8 +38,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         </a>
         <div className="page">
           <header className="flex flex-wrap items-center gap-x-8 gap-y-3 border-b border-line py-5 min-[1400px]:py-6">
-            <Link href="/" prefetch={false} className="serif shrink-0 text-[22px] leading-none text-ink min-[1400px]:text-[24px]">
-              Am I Linkable?
+            <Link href="/" prefetch={false} className="flex shrink-0 items-center gap-2.5 text-ink">
+              <svg width="36" height="18" viewBox="0 0 36 18" aria-hidden="true">
+                <circle cx="5" cy="9" r="4.5" fill="currentColor" />
+                <circle cx="31" cy="9" r="4.5" className="fill-risk-high" />
+                <path d="M9.5 9 C16 2, 20 16, 26.5 9" fill="none" className="stroke-risk-high" strokeWidth="2" />
+              </svg>
+              <span className="serif text-[22px] leading-none min-[1400px]:text-[24px]">Am I Linkable?</span>
             </Link>
             <nav aria-label="Main">
               <NavLinks />

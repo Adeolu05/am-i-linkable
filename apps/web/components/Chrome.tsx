@@ -10,7 +10,7 @@ import { useStats } from "@/lib/useStats";
 
 const TOOLS = [
   ["/check", "Check an amount", "Amount"],
-  ["/linked", "Have I been linked?", "Address"],
+  ["/linked", "Check an address", "Address"],
 ] as const;
 
 export function NavLinks() {
