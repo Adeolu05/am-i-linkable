@@ -124,13 +124,17 @@ export function PoolCanvas({
 
     const ro = new ResizeObserver(() => draw());
     ro.observe(wrap);
+    // Redraw in the new colours when the device or the header toggle changes theme.
     const scheme = window.matchMedia("(prefers-color-scheme: light)");
     scheme.addEventListener("change", draw);
+    const toggle = new MutationObserver(() => draw());
+    toggle.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
     return () => {
       cancelled = true;
       cancelAnimationFrame(frame);
       ro.disconnect();
       scheme.removeEventListener("change", draw);
+      toggle.disconnect();
     };
   }, [layout, risk, height, dotScale]);
 

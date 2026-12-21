@@ -610,3 +610,8 @@ Two bugs found along the way and fixed with tests:
 - The pool drew one fewer match than the check counted when the data was a
   day old, because it cut its window at 30 days before now rather than using
   the whole snapshot. It now draws exactly the deposits the check counts.
+
+A light/dark toggle sits in the header. It starts from the device setting and
+a tap overrides it for the visit, across pages. It is not saved: storing it
+would put something in the browser, and the site stores nothing, so a reload
+goes back to the device setting.

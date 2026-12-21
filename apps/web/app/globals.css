@@ -41,8 +41,12 @@
   --radius-sheet: 14px;
 }
 
+/* Light theme. It applies when the device prefers light, unless the visitor
+   picked dark with the header toggle, or when they picked light. The toggle
+   only sets data-theme on <html> for this visit; nothing is stored. The two
+   blocks must stay identical (theme.test.ts checks it). */
 @media (prefers-color-scheme: light) {
-  :root {
+  :root:not([data-theme="dark"]) {
     --color-bg: #edf0ee;
     --color-sheet: #fbfcfb;
     --color-panel: #e4e9e6;
@@ -57,11 +61,30 @@
     --color-risk-high-bg: #f6e3e6;
     --color-risk-medium-bg: #f5ead3;
     --color-risk-low-bg: #dcebe5;
+    color-scheme: light;
   }
 }
 
+:root[data-theme="light"] {
+  --color-bg: #edf0ee;
+  --color-sheet: #fbfcfb;
+  --color-panel: #e4e9e6;
+  --color-ink: #16201c;
+  --color-ink-muted: #56635d;
+  --color-dim: #c3ccc7;
+  --color-line: #d3dad6;
+  --color-line-strong: #b4bfb9;
+  --color-risk-high: #b0283f;
+  --color-risk-medium: #8a5a00;
+  --color-risk-low: #1e6b57;
+  --color-risk-high-bg: #f6e3e6;
+  --color-risk-medium-bg: #f5ead3;
+  --color-risk-low-bg: #dcebe5;
+  color-scheme: light;
+}
+
 :root {
-  color-scheme: dark light;
+  color-scheme: dark;
 }
 
 body {

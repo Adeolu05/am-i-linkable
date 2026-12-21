@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Mono, Public_Sans, Spectral } from "next/font/google";
 import Link from "next/link";
-import { NavLinks, NavStatus } from "@/components/Chrome";
+import { NavLinks, NavStatus, ThemeToggle } from "@/components/Chrome";
 import "./globals.css";
 
 // next/font downloads the fonts at build time and serves them from our own
@@ -49,8 +49,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <nav aria-label="Main">
               <NavLinks />
             </nav>
-            <div className="ml-auto">
+            <div className="ml-auto flex items-center gap-4">
               <NavStatus />
+              <ThemeToggle />
             </div>
           </header>
         </div>
