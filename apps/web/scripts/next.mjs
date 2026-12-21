@@ -42,6 +42,30 @@ function inlineScriptHashes(dir) {
   return out;
 }
 
+/**
+ * Where the build put its pages, for the log only: some hosts (Vercel's
+ * Next.js adapter) write them somewhere other than .next/server/app. Prints
+ * file names and counts, never file contents. Changes nothing.
+ */
+function describeOutput() {
+  const roots = [".next", ".vercel/output", "../../.vercel/output"];
+  for (const root of roots) {
+    let entries;
+    try {
+      entries = readdirSync(root, { recursive: true, withFileTypes: true });
+    } catch {
+      console.warn(`[csp]   ${root}: not present`);
+      continue;
+    }
+    const files = entries.filter((e) => e.isFile() && !path.join(e.parentPath, e.name).includes(`${path.sep}cache${path.sep}`));
+    const byExt = new Map();
+    for (const e of files) byExt.set(path.extname(e.name) || "(none)", (byExt.get(path.extname(e.name) || "(none)") ?? 0) + 1);
+    console.warn(`[csp]   ${root}: ${files.length} files; ${[...byExt].map(([x, n]) => `${x} ${n}`).join(", ")}`);
+    const pages = files.filter((e) => /\.(html|body|rsc|meta|prerender-config\.json)$/.test(e.name)).slice(0, 25);
+    for (const e of pages) console.warn(`[csp]     ${path.relative(root, path.join(e.parentPath, e.name))}`);
+  }
+}
+
 if (command !== "build") {
   next([command, ...rest], baseEnv);
 } else {
@@ -63,6 +87,7 @@ if (command !== "build") {
   }
   if (first.size === 0) {
     console.warn("[csp] WARNING: no inline scripts found in prerendered pages; keeping build 1 (scripts: 'self' 'unsafe-inline')");
+    describeOutput();
     process.exit(0);
   }
   for (const [h, page] of first) console.log(`[csp]   ${page}: ${h}`);
