@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkWithdrawal, crowdAround, FEE_BAND_ZAT, pickCommonExample, pickRiskyExample, ShieldIndex, type ShieldEvent } from "./index";
+import { checkWithdrawal, crowdAround, FEE_BAND_ZAT, formatZec, pickCommonExample, pickRiskyExample, ShieldIndex, type ShieldEvent } from "./index";
 
 const NOW = Date.parse("2026-10-16T12:00:00Z");
 const H = 3_600_000;
@@ -39,6 +39,14 @@ describe("crowdAround", () => {
     expect(c.lo).toBeLessThan(99_985_000);
     expect(c.hi).toBeGreaterThan(99_985_000 + FEE_BAND_ZAT);
     expect(c.points.filter((p) => p.inBand)).toHaveLength(30);
+  });
+
+  it("keeps the range in whole zatoshis, so it can be shown as ZEC", () => {
+    // 5% of 73,891,895 is 3,694,594.75: the range used to carry the fraction and crash formatting.
+    const c = crowdAround(index, 73_891_895, NOW);
+    expect(Number.isInteger(c.lo)).toBe(true);
+    expect(Number.isInteger(c.hi)).toBe(true);
+    expect(() => formatZec(c.lo) + formatZec(c.hi)).not.toThrow();
   });
 
   it("samples nearby points but keeps every in-band one", () => {

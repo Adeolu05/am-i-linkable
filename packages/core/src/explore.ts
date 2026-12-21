@@ -70,7 +70,8 @@ export interface Crowd {
 
 /** Deposits around `p` over the last 30 days, for the crowd plot. */
 export function crowdAround(index: ShieldIndex, p: number, now: number, maxNearby = 600): Crowd {
-  const span = Math.max(p * 0.05, 3 * FEE_BAND_ZAT);
+  // Whole zatoshis: the bounds are shown as ZEC amounts, and a fraction cannot be.
+  const span = Math.round(Math.max(p * 0.05, 3 * FEE_BAND_ZAT));
   const lo = Math.max(0, p - span);
   const hi = p + FEE_BAND_ZAT + span;
   const from = now - WINDOW_DAYS * DAY;
