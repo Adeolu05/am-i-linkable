@@ -27,16 +27,29 @@ function next(args, env) {
   if (r.status !== 0) process.exit(r.status ?? 1);
 }
 
-/** sha256-… of every inline script in the prerendered HTML, by page. */
-function inlineScriptHashes(dir) {
+/**
+ * sha256-… of every inline script in the prerendered HTML, by page. Pages are
+ * in .next/server/app for a plain build; Vercel's Next.js adapter writes the
+ * ones it serves to .next/output (functions/*.prerender-fallback.html and
+ * static/*.html), so both are read. Missing folders are skipped.
+ */
+function inlineScriptHashes(dirs) {
   const out = new Map();
-  for (const entry of readdirSync(dir, { recursive: true, withFileTypes: true })) {
-    if (!entry.isFile() || !entry.name.endsWith(".html")) continue;
-    const file = path.join(entry.parentPath, entry.name);
-    const html = readFileSync(file, "utf8");
-    for (const [, attrs, body] of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
-      if (/\bsrc\s*=/i.test(attrs)) continue;
-      out.set(`sha256-${createHash("sha256").update(body, "utf8").digest("base64")}`, path.relative(dir, file));
+  for (const dir of dirs) {
+    let entries;
+    try {
+      entries = readdirSync(dir, { recursive: true, withFileTypes: true });
+    } catch {
+      continue;
+    }
+    for (const entry of entries) {
+      if (!entry.isFile() || !entry.name.endsWith(".html")) continue;
+      const file = path.join(entry.parentPath, entry.name);
+      const html = readFileSync(file, "utf8");
+      for (const [, attrs, body] of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
+        if (/\bsrc\s*=/i.test(attrs)) continue;
+        out.set(`sha256-${createHash("sha256").update(body, "utf8").digest("base64")}`, path.relative(".next", file));
+      }
     }
   }
   return out;
@@ -70,7 +83,7 @@ if (command !== "build") {
   next([command, ...rest], baseEnv);
 } else {
   const env = { ...baseEnv, AIL_BUILD_ID: randomBytes(9).toString("base64url") };
-  const pages = path.join(".next", "server", "app");
+  const pages = [path.join(".next", "server", "app"), path.join(".next", "output")];
 
   // A build whose scripts fall back to 'self' + inline (see next.config.ts):
   // the pages always work under it.
@@ -78,13 +91,7 @@ if (command !== "build") {
 
   console.log(`\n[csp] build 1 of 2: collecting inline script hashes (node ${process.version})`);
   next(["build", ...rest], collect);
-  let first;
-  try {
-    first = inlineScriptHashes(pages);
-  } catch (err) {
-    console.warn(`[csp] could not read ${pages}: ${err.message}`);
-    first = new Map();
-  }
+  const first = inlineScriptHashes(pages);
   if (first.size === 0) {
     console.warn("[csp] WARNING: no inline scripts found in prerendered pages; keeping build 1 (scripts: 'self' 'unsafe-inline')");
     describeOutput();
