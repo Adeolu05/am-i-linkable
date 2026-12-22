@@ -1,0 +1,50 @@
+name: monitor
+
+# Watches the live site, so a stall is noticed by us and not by a visitor.
+#   - Every hour: is the data still moving? (apps/web/scripts/check-freshness.mjs)
+#   - Once a day: the full privacy audit against production.
+# A failed run makes GitHub notify the repository owner. Both jobs can also be
+# started by hand from the Actions tab ("Run workflow").
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+    - cron: "41 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  SITE: https://am-i-linkable.vercel.app
+
+jobs:
+  freshness:
+    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '17 * * * *'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Data is fresh
+        run: node apps/web/scripts/check-freshness.mjs "$SITE"
+
+  privacy-audit:
+    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '41 5 * * *'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Privacy audit of the live site
+        run: node apps/web/scripts/privacy-audit.mjs "$SITE"
