@@ -721,3 +721,18 @@ instead of 4.1 s on simulated Fast 3G, 9 s instead of about 14 s on Slow 3G
   after "See what to do" that fetch appeared in the receipt as a request made
   after the check. It carried nothing, but the receipt must read zero.
   `/favicon.ico` and `/apple-icon.png` remain as plain files.
+
+## 2026-12-23: No more hours-old answers after a quiet spell
+
+A server instance used to answer from memory first and look for a newer
+snapshot afterwards, so the first request after a quiet spell could get a copy
+of any age (seen live: stats 56 minutes old while the deposits were 26). The
+page showed that age, but other sites that cache our file, and the hourly
+monitor, would have taken the old copy as the current one.
+
+The request that is due a check (once every 5 minutes) now waits for it, up to
+4 seconds. A new body is downloaded before the old one is let go. If the
+database fails or is slow, the old copy is served and the next try is a minute
+later, so an outage never makes visitors wait on every request. An address
+bucket that has been removed now answers "reload the plan" straight away
+instead of serving its last copy. The number of database reads is unchanged.
