@@ -6,6 +6,8 @@
 import { useEffect, useState } from "react";
 
 export interface RequestEntry {
+  /** When the request started, in milliseconds since the page was opened. */
+  start: number;
   url: string;
   path: string;
   kind: string;
@@ -13,8 +15,20 @@ export interface RequestEntry {
   sameOrigin: boolean;
 }
 
-export function requestCount(): number {
-  return performance.getEntriesByType("navigation").length + performance.getEntriesByType("resource").length;
+/**
+ * A mark for "now", taken when a check runs. Requests are counted against it
+ * by when they started, not by when the browser finished recording them: a
+ * download that was already under way when Check was pressed (the page's own
+ * code on a slow connection) is not a request made by the check, and one that
+ * starts afterwards always is.
+ */
+export function requestMark(): number {
+  return performance.now();
+}
+
+/** How many requests started at or after the mark; null before any check. */
+export function startedSince(entries: RequestEntry[], mark: number | null): number | null {
+  return mark === null ? null : entries.filter((e) => e.start >= mark).length;
 }
 
 function read(): RequestEntry[] {
@@ -22,6 +36,7 @@ function read(): RequestEntry[] {
     const u = new URL(e.name, location.href);
     const t = e as PerformanceResourceTiming;
     return {
+      start: e.startTime,
       url: u.href,
       path: `${u.pathname}${u.search}`,
       kind:

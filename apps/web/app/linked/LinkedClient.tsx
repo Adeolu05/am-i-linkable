@@ -21,7 +21,7 @@ import { Prompt } from "@/components/Prompt";
 import { Panel } from "@/components/Panel";
 import { RISK_TONE } from "@/lib/verdict";
 import { fetchAllBuckets, fetchBucket, formatMB, loadPlan, PlanChanged } from "@/lib/buckets";
-import { requestCount, useRequestLog } from "@/lib/requestLog";
+import { requestMark, startedSince, useRequestLog } from "@/lib/requestLog";
 import { Netlog } from "../check/Netlog";
 
 type Outcome =
@@ -71,7 +71,7 @@ export function LinkedClient() {
   const paranoidId = useId();
   const resultRef = useRef<HTMLDivElement>(null);
   const entries = useRequestLog();
-  const since = baseline === null ? null : Math.max(0, entries.length - baseline);
+  const since = startedSince(entries, baseline);
 
   useEffect(() => {
     loadPlan().then(setPlan, () => setPlanError(true));
@@ -88,7 +88,7 @@ export function LinkedClient() {
     }
     if (!plan) return;
     // Counted before any request, so the receipt shows exactly what this check sent.
-    setBaseline(requestCount());
+    setBaseline(requestMark());
     setChecksRun((n) => n + 1);
     const hash = addressHash(c.address);
     let current = plan;

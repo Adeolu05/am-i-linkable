@@ -46,6 +46,8 @@ interface State {
   bodies: Partial<Record<Encoding, Buffer>>;
   /** In-flight work per encoding, so concurrent requests share one download. */
   pending: Partial<Record<Encoding, Promise<Buffer>>>;
+  /** Other layouts of the same snapshot (see `derived`), made once per ETag from the copy in memory. */
+  derived: Map<string, Buffer>;
 }
 
 const errorJson = (text: string, status: number) =>
@@ -61,21 +63,30 @@ async function fixtureState(dir: string, key: string): Promise<State> {
   });
   const etag = `W/"${createHash("sha256").update(json).digest("base64url").slice(0, 22)}"`;
   const [g, b] = await Promise.all([gzipAsync(json, { level: 9 }), brotliAsync(json, { params: { [constants.BROTLI_PARAM_QUALITY]: 9 } })]);
-  return { etag, hasBr: true, checkedAt: Number.POSITIVE_INFINITY, bodies: { identity: json, gzip: g, br: b }, pending: {} };
+  return { etag, hasBr: true, checkedAt: Number.POSITIVE_INFINITY, bodies: { identity: json, gzip: g, br: b }, pending: {}, derived: new Map() };
 }
 
 export interface SnapshotHandler {
   (request: Request): Promise<Response>;
   /** The snapshot as parsed JSON (same cache and ETag checks as the endpoint). */
   json<T>(): Promise<T>;
+  /**
+   * An endpoint serving another layout of the same snapshot. `make` turns the
+   * snapshot's JSON into the other body; it runs once per ETag, on the copy
+   * already in memory, so the second layout costs no database read at all.
+   */
+  derived(name: string, make: (json: Buffer) => Buffer): (request: Request) => Promise<Response>;
 }
+
+/** The ETag of a derived layout: the snapshot's own, marked with the layout's name. */
+const derivedEtag = (etag: string, name: string) => etag.replace(/"$/, `.${name}"`);
 
 export function snapshotHandler(snapshotKey: string, opts: { onMissing?: () => Response } = {}): SnapshotHandler {
   const fixturesDir = process.env.SNAPSHOT_FIXTURES_DIR?.trim() || null;
   let state: State | undefined;
   let checking: Promise<State> | undefined;
 
-  const fresh = (etag: string, hasBr: boolean): State => ({ etag, hasBr, checkedAt: Date.now(), bodies: {}, pending: {} });
+  const fresh = (etag: string, hasBr: boolean): State => ({ etag, hasBr, checkedAt: Date.now(), bodies: {}, pending: {}, derived: new Map() });
 
   /** Tiny query: is there a newer snapshot? Only the ETag crosses the network. */
   function check(): Promise<State> {
@@ -168,7 +179,16 @@ export function snapshotHandler(snapshotKey: string, opts: { onMissing?: () => R
     return parsed.value as T;
   }
 
-  async function GET(request: Request) {
+  /** The body to send for this state: the snapshot itself, or one of its derived layouts. */
+  async function bodyOf(s: State, variant?: { name: string; make: (json: Buffer) => Buffer }): Promise<Buffer> {
+    const json = await bodyFor(s, "identity");
+    if (!variant) return json;
+    let made = s.derived.get(variant.name);
+    if (!made) s.derived.set(variant.name, (made = variant.make(json)));
+    return made;
+  }
+
+  async function serve(request: Request, variant?: { name: string; make: (json: Buffer) => Buffer }) {
     // Identical for everyone: refuse parameters (they would also bypass caches).
     if (new URL(request.url).search !== "") return errorJson(`{"error":"This endpoint takes no parameters."}`, 400);
 
@@ -180,28 +200,32 @@ export function snapshotHandler(snapshotKey: string, opts: { onMissing?: () => R
       return errorJson(`{"error":"Data is temporarily unavailable."}`, 503);
     }
 
-    const common = { "Cache-Control": CACHE_HEADER, Vary: "Accept-Encoding", ETag: s.etag };
+    const tag = (st: State) => (variant ? derivedEtag(st.etag, variant.name) : st.etag);
+    const common = (st: State) => ({ "Cache-Control": CACHE_HEADER, Vary: "Accept-Encoding", ETag: tag(st) });
     const strip = (t: string) => t.trim().replace(/^W\//, "");
-    if (request.headers.get("if-none-match")?.split(",").some((t) => strip(t) === strip(s.etag))) {
-      return new Response(null, { status: 304, headers: common });
+    if (request.headers.get("if-none-match")?.split(",").some((t) => strip(t) === strip(tag(s)))) {
+      return new Response(null, { status: 304, headers: common(s) });
     }
 
     let body: Buffer;
     try {
-      body = await bodyFor(s, "identity");
+      body = await bodyOf(s, variant);
     } catch {
       // The snapshot was replaced between the ETag check and the read: re-check once.
       try {
         s = await check();
-        body = await bodyFor(s, "identity");
+        body = await bodyOf(s, variant);
       } catch {
         return errorJson(`{"error":"Data is temporarily unavailable."}`, 503);
       }
     }
     // Plain JSON, never a Content-Encoding header: see the note at the top of this file.
-    const headers: Record<string, string> = { ...common, ETag: s.etag, "Content-Type": "application/json; charset=utf-8" };
+    const headers: Record<string, string> = { ...common(s), "Content-Type": "application/json; charset=utf-8" };
     return new Response(new Uint8Array(body), { status: 200, headers });
   }
 
-  return Object.assign(GET, { json });
+  const GET = (request: Request) => serve(request);
+  const derived = (name: string, make: (json: Buffer) => Buffer) => (request: Request) => serve(request, { name, make });
+
+  return Object.assign(GET, { json, derived });
 }

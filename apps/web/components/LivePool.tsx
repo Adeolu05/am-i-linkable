@@ -25,7 +25,11 @@ export function LivePool() {
   const [settled, setSettled] = useState("");
   const [now] = useState(() => Date.now());
   const [narrow, setNarrow] = useState(false);
+  // Usable as soon as the first part of the download is in; the transaction
+  // ids that follow are not needed here. `index` stays the same object when
+  // they arrive, so nothing below is worked out twice.
   const ready = data.status === "ready" ? data : null;
+  const index = ready?.index ?? null;
   const inputRef = useRef<HTMLInputElement>(null);
 
   // On a slow connection someone can type before the page's scripts have
@@ -55,26 +59,26 @@ export function LivePool() {
 
   const parsed = useMemo(() => (settled.trim() === "" ? null : parseZecToZat(settled)), [settled]);
   const result: CheckResult | null = useMemo(
-    () => (ready && parsed?.ok ? checkWithdrawal(parsed.zat, now, ready.index) : null),
-    [ready, parsed, now],
+    () => (index && parsed?.ok ? checkWithdrawal(parsed.zat, now, index) : null),
+    [index, parsed, now],
   );
   const res = result?.kind === "result" ? result : null;
   const zat = res ? res.amountZat : null;
   const layout = useMemo(
-    () => (ready ? poolLayout(ready.index, now, zat, { maxIdle: narrow ? 260 : 700, maxHits: narrow ? 60 : 120 }) : null),
-    [ready, now, zat, narrow],
+    () => (index ? poolLayout(index, now, zat, { maxIdle: narrow ? 260 : 700, maxHits: narrow ? 60 : 120 }) : null),
+    [index, now, zat, narrow],
   );
 
   // Two real amounts to try, picked on this device once the data is in.
   const examples = useMemo(() => {
-    if (!ready) return [];
+    if (!index) return [];
     const out: { label: string; value: string }[] = [];
-    const risky = pickRiskyExample(ready.index, now);
-    const common = pickCommonExample(ready.index, now);
+    const risky = pickRiskyExample(index, now);
+    const common = pickCommonExample(index, now);
     if (risky !== null) out.push({ label: "a risky amount", value: plain(risky) });
     if (common !== null) out.push({ label: "a common amount", value: plain(common) });
     return out;
-  }, [ready, now]);
+  }, [index, now]);
 
   const tone = res ? RISK_TONE[res.risk] : null;
   const error = parsed && !parsed.ok && settled === value ? parsed.error : null;

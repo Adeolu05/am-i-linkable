@@ -7,9 +7,10 @@ import path from "node:path";
 import { brotliCompressSync, gzipSync } from "node:zlib";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+const JSON_BODY = Buffer.from(JSON.stringify({ v: 1, rows: Array.from({ length: 50 }, (_, i) => [i, i * 1000, 3, "abcdef012345"]) }));
 const db = {
   etag: 'W/"v1"',
-  json: Buffer.from(JSON.stringify({ v: 1, rows: Array.from({ length: 50 }, (_, i) => [i, i * 1000, 3, "abcdef012345"]) })),
+  json: JSON_BODY,
   queries: [] as string[],
   bodyDownloads: 0,
 };
@@ -43,6 +44,7 @@ let now = 1_800_000_000_000;
 
 beforeEach(() => {
   db.etag = 'W/"v1"';
+  db.json = JSON_BODY;
   db.queries = [];
   db.bodyDownloads = 0;
   now = 1_800_000_000_000;
@@ -114,6 +116,53 @@ describe("snapshot endpoint egress", () => {
     expect(r.headers.get("etag")).toBe('W/"v2"');
     await GET(req({ "accept-encoding": "gzip" }));
     expect(db.bodyDownloads).toBe(2);
+  });
+
+  it("serves a second layout from the same download, made once per update", async () => {
+    const GET = snapshotHandler("shields-v1");
+    let made = 0;
+    const other = GET.derived("v2", (json) => {
+      made++;
+      return Buffer.from(`second layout of ${json.length} bytes`);
+    });
+
+    const a = await other(req());
+    expect(await a.text()).toBe(`second layout of ${db.json.length} bytes`);
+    expect(a.headers.get("etag")).toBe('W/"v1.v2"');
+    expect(a.headers.get("content-type")).toMatch(/^application\/json/);
+    expect(a.headers.get("content-encoding")).toBeNull();
+    await other(req());
+    expect(Buffer.from(await (await GET(req())).arrayBuffer()).equals(db.json)).toBe(true);
+    // Three answers, two layouts: one query, one body from the database, one conversion.
+    expect(db.queries).toHaveLength(1);
+    expect(db.bodyDownloads).toBe(1);
+    expect(made).toBe(1);
+
+    // Each layout answers 304 to its own ETag only.
+    expect((await other(req({ "if-none-match": 'W/"v1.v2"' }))).status).toBe(304);
+    expect((await other(req({ "if-none-match": 'W/"v1"' }))).status).toBe(200);
+    expect((await GET(req({ "if-none-match": 'W/"v1.v2"' }))).status).toBe(200);
+
+    // A new snapshot: the second layout is made again, from the new body.
+    db.etag = 'W/"v2"';
+    db.json = Buffer.from(JSON.stringify({ v: 1, rows: [] }));
+    now += 5 * 60_000 + 1;
+    await other(req());
+    await settle();
+    const b = await other(req());
+    expect(b.headers.get("etag")).toBe('W/"v2.v2"');
+    expect(await b.text()).toBe(`second layout of ${db.json.length} bytes`);
+    expect(made).toBe(2);
+  });
+
+  it("answers 503, not a broken body, when the second layout cannot be made", async () => {
+    const GET = snapshotHandler("shields-v1");
+    const other = GET.derived("v2", () => {
+      throw new Error("bad rows");
+    });
+    expect((await other(req())).status).toBe(503);
+    // The snapshot itself is still served.
+    expect((await GET(req())).status).toBe(200);
   });
 
   it("refuses query parameters", async () => {

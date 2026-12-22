@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Mono, Public_Sans, Spectral } from "next/font/google";
 import Link from "next/link";
 import { NavLinks, NavStatus, ThemeToggle } from "@/components/Chrome";
-import { pageMeta, SITE_NAME, SITE_URL } from "@/lib/site";
+import { ICON_DATA_URL, pageMeta, SITE_NAME, SITE_URL } from "@/lib/site";
 import "./globals.css";
 
 // next/font downloads the fonts at build time and serves them from our own
@@ -29,6 +29,13 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={`${serif.variable} ${sans.variable} ${mono.variable}`} suppressHydrationWarning>
+      {/* The tab icon is part of the page (a data URL), so showing it never
+          needs a request; see ICON_DATA_URL. /favicon.ico and /apple-icon.png
+          stay as files for anything that asks for them by name. */}
+      <head>
+        <link rel="icon" href={ICON_DATA_URL} type="image/svg+xml" sizes="any" />
+        <link rel="apple-touch-icon" href="/apple-icon.png" sizes="180x180" />
+      </head>
       {/* suppressHydrationWarning: browser extensions add attributes to <body> before React hydrates. */}
       <body className="flex min-h-dvh flex-col antialiased" suppressHydrationWarning>
         <a

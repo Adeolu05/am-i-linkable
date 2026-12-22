@@ -56,4 +56,10 @@ describe("poolLayout", () => {
     expect(scatter("7300d2df8b84")).toBe(scatter("7300d2df8b84"));
     expect(scatter("7300d2df8b84")).not.toBe(scatter("7300d2df8b85"));
   });
+
+  it("draws the same picture before and after the transaction ids arrive", () => {
+    const withIds = [ev(1, 250_000_000, "aaaaaaaaaaaa"), ev(2, 250_050_000, "bbbbbbbbbbbb"), ev(3, 990_000_000, "cccccccccccc")];
+    const without = withIds.map((e) => ({ ...e, txidPrefix: "" }));
+    expect(poolLayout(new ShieldIndex(without), NOW, 250_000_000)).toEqual(poolLayout(new ShieldIndex(withIds), NOW, 250_000_000));
+  });
 });

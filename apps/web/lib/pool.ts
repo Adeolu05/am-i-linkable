@@ -3,8 +3,10 @@
 // same for everyone and computing it sends nothing anywhere.
 //
 // Across: time, 30 days ago on the left and now on the right, where "you" are.
-// Down: a stable scatter from the transaction ID, so a deposit keeps its place
-// between renders and between visits.
+// Down: a stable scatter from the deposit's own time and amount, so it keeps
+// its place between renders and between visits. (Not from its transaction id:
+// the ids are the last part of the download, and the picture is drawn before
+// they arrive.)
 
 import { FEE_BAND_ZAT, WINDOW_DAYS, type ShieldIndex } from "@ail/core";
 
@@ -47,10 +49,10 @@ export function poolLayout(
   const inWindow = index.events.filter((e) => e.time <= now);
   const oldest = inWindow.reduce((m, e) => Math.min(m, e.time), now);
   const from = Math.min(now - WINDOW_DAYS * DAY, oldest);
-  const at = (e: { time: number; txidPrefix: string }): PoolPoint => ({
+  const at = (e: { time: number; amountZat: number }): PoolPoint => ({
     x: (e.time - from) / (now - from),
     // Keep a margin top and bottom so dots never touch the edge.
-    y: 0.06 + scatter(e.txidPrefix) * 0.88,
+    y: 0.06 + scatter(`${e.time}:${e.amountZat}`) * 0.88,
   });
 
   const step = Math.max(1, inWindow.length / maxIdle);

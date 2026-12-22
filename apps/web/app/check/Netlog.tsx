@@ -9,7 +9,7 @@
 
 import { useEffect, useState } from "react";
 import { Panel } from "@/components/Panel";
-import { formatBytes, useRequestLog } from "@/lib/requestLog";
+import { formatBytes, startedSince, useRequestLog } from "@/lib/requestLog";
 
 const COLLAPSE_OVER = 6;
 const SHOW_WHEN_COLLAPSED = 5;
@@ -22,7 +22,7 @@ export function Netlog({
   lastLabel,
 }: {
   checksRun: number;
-  /** requestCount() taken when the last check ran (null before any check). */
+  /** requestMark() taken when the last check ran (null before any check). */
   baseline: number | null;
   /** Exactly what the last check sent, in one line (shown prominently when given). */
   summary?: React.ReactNode;
@@ -37,7 +37,7 @@ export function Netlog({
   useEffect(() => setHost(location.host), []);
 
   const others = entries.filter((e) => !e.sameOrigin);
-  const since = baseline === null ? null : Math.max(0, entries.length - baseline);
+  const since = startedSince(entries, baseline);
   const expectNone = subject === "amount";
   const sinceTone = since === null ? "text-ink-muted" : expectNone ? (since > 0 ? "text-risk-high" : "text-risk-low") : "text-ink";
   const collapsed = !all && entries.length > COLLAPSE_OVER;

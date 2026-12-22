@@ -23,7 +23,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Prompt } from "@/components/Prompt";
 import { PoolCanvas } from "@/components/PoolCanvas";
 import { clearHash, readAmountHash, takeHandedAmount, type HashIntent } from "@/lib/amountHash";
-import { requestCount, useRequestLog } from "@/lib/requestLog";
+import { requestMark, startedSince, useRequestLog } from "@/lib/requestLog";
 import { freshness, useShields } from "@/lib/useShields";
 import { pausedNotice } from "@/lib/freshness";
 import { poolLayout } from "@/lib/pool";
@@ -51,11 +51,14 @@ export function CheckClient() {
   const [exampleNote, setExampleNote] = useState<string | null>(null);
   const [intent, setIntent] = useState<HashIntent>(null);
   const resultRef = useRef<HTMLDivElement>(null);
-  const ready = data.status === "ready" ? data : null;
+  // This page waits for the whole file, transaction ids included: pressing
+  // Check must never happen while a download is still running, so the receipt
+  // can show that a check adds no request.
+  const ready = data.status === "ready" && data.complete ? data : null;
   // When the data actually ends: the newest deposit we have (computed once per download).
   const newestDeposit = useMemo(() => (ready ? ready.index.events.reduce((m, e) => Math.max(m, e.time), -Infinity) : null), [ready]);
   const paused = ready ? pausedNotice(ready.generatedAt, newestDeposit !== null && Number.isFinite(newestDeposit) ? newestDeposit : null) : null;
-  const since = baseline === null ? null : Math.max(0, entries.length - baseline);
+  const since = startedSince(entries, baseline);
 
   const run = (raw: string, note: string | null = null) => {
     const parsed = parseZecToZat(raw);
@@ -73,7 +76,7 @@ export function CheckClient() {
     setShown({ result: checkWithdrawal(parsed.zat, now, ready.index), amount, at: now, key: now });
     setChecksRun((n) => n + 1);
     setLastAmount(amount);
-    setBaseline(requestCount());
+    setBaseline(requestMark());
     requestAnimationFrame(() => {
       resultRef.current?.focus({ preventScroll: true });
       resultRef.current?.scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "start" });
@@ -140,7 +143,7 @@ export function CheckClient() {
             .
           </p>
           <div className="text-sm text-ink-muted" role="status">
-            {data.status === "loading" && (
+            {!ready && data.status !== "error" && (
               <p className="flex items-center gap-2.5">
                 <span className="inline-block h-3 w-3 rounded-full border-2 border-line-strong border-t-ink motion-safe:animate-[spin_0.9s_linear_infinite]" aria-hidden="true" />
                 Downloading 30 days of deposits…
