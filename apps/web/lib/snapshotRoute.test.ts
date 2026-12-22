@@ -13,13 +13,22 @@ const db = {
   json: JSON_BODY,
   queries: [] as string[],
   bodyDownloads: 0,
+  /** "down": every connection fails. "hangs": it never answers. "drops": it fails while sending a body. */
+  mode: "up" as "up" | "down" | "hangs" | "drops",
+  connections: 0,
+  gone: false,
 };
 const row = () => ({ gzip: gzipSync(db.json), br: brotliCompressSync(db.json) });
 
 vi.mock("@/lib/db", () => ({
-  withReadonlyClient: async <T>(fn: (c: unknown) => Promise<T>) =>
-    fn({
+  withReadonlyClient: async <T>(fn: (c: unknown) => Promise<T>) => {
+    db.connections++;
+    if (db.mode === "down") throw new Error("no database");
+    if (db.mode === "hangs") return new Promise<T>(() => {});
+    return fn({
       query: async (sql: string, params: unknown[]) => {
+        if (db.gone) return { rows: [] };
+        if (db.mode === "drops" && sql.includes("as body")) throw new Error("connection lost");
         db.queries.push(sql.replace(/\s+/g, " ").trim());
         const r = row();
         if (sql.includes("case when")) {
@@ -34,7 +43,8 @@ vi.mock("@/lib/db", () => ({
         }
         return { rows: [{ etag: db.etag, has_br: true }] };
       },
-    }),
+    });
+  },
 }));
 
 const { snapshotHandler } = await import("./snapshotRoute");
@@ -47,6 +57,9 @@ beforeEach(() => {
   db.json = JSON_BODY;
   db.queries = [];
   db.bodyDownloads = 0;
+  db.mode = "up";
+  db.connections = 0;
+  db.gone = false;
   now = 1_800_000_000_000;
   vi.spyOn(Date, "now").mockImplementation(() => now);
   delete process.env.SNAPSHOT_FIXTURES_DIR;
@@ -116,6 +129,69 @@ describe("snapshot endpoint egress", () => {
     expect(r.headers.get("etag")).toBe('W/"v2"');
     await GET(req({ "accept-encoding": "gzip" }));
     expect(db.bodyDownloads).toBe(2);
+  });
+
+  it("after a quiet spell, the first request already gets the newest snapshot (hours-old copy, 22 Dec 2026)", async () => {
+    const GET = snapshotHandler("shields-v1");
+    await GET(req());
+    db.etag = 'W/"v2"';
+    db.json = Buffer.from(JSON.stringify({ v: 1, rows: [] }));
+    now += 2 * 60 * 60_000;
+    const [a, b] = await Promise.all([GET(req()), GET(req())]);
+    for (const r of [a, b]) {
+      expect(r.headers.get("etag")).toBe('W/"v2"');
+      expect(await r.text()).toBe(db.json.toString());
+    }
+    // One check and one download, shared by both.
+    expect(db.connections).toBe(2);
+    expect(db.bodyDownloads).toBe(2);
+  });
+
+  it.each(["down", "drops"] as const)("keeps answering from memory when the database goes wrong (%s), and does not retry on every request", async (mode) => {
+    const GET = snapshotHandler("shields-v1");
+    await GET(req());
+    const before = db.json.toString();
+    db.etag = 'W/"v2"';
+    db.json = Buffer.from(JSON.stringify({ v: 1, rows: [] }));
+    db.mode = mode;
+    now += 2 * 60 * 60_000;
+    for (let i = 0; i < 3; i++) {
+      const r = await GET(req());
+      expect(r.status).toBe(200);
+      expect(r.headers.get("etag")).toBe('W/"v1"');
+      expect(await r.text()).toBe(before);
+    }
+    expect(db.connections).toBe(2);
+
+    // Back up: the next try, a minute later, gets the new snapshot.
+    db.mode = "up";
+    now += 60_000;
+    expect((await GET(req())).headers.get("etag")).toBe('W/"v2"');
+  });
+
+  it("does not leave visitors waiting for a database that hangs", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const GET = snapshotHandler("shields-v1");
+      await GET(req());
+      db.mode = "hangs";
+      now += 6 * 60_000;
+      const waiting = GET(req());
+      await vi.advanceTimersByTimeAsync(4_000);
+      expect((await waiting).status).toBe(200);
+      // The next one is answered at once.
+      expect((await GET(req())).status).toBe(200);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("says a snapshot is gone once it has been removed, instead of serving the old copy", async () => {
+    const GET = snapshotHandler("bucket", { onMissing: () => new Response("reload", { status: 409 }) });
+    await GET(req());
+    db.gone = true;
+    now += 6 * 60_000;
+    expect((await GET(req())).status).toBe(409);
   });
 
   it("serves a second layout from the same download, made once per update", async () => {

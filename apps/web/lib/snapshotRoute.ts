@@ -7,7 +7,9 @@
 // Database egress is kept to a minimum: each server instance asks for the
 // snapshot's ETag at most once every 5 minutes (a few bytes), and downloads a
 // body only when the ETag changes, as the small brotli copy, which it unpacks
-// once and keeps.
+// once and keeps. The request that is due a check waits for it, so a quiet
+// spell never ends with hours-old data; the copy in memory is the answer only
+// while it is under 5 minutes old, or when the database fails or is slow.
 //
 // The response itself is always plain JSON with no Content-Encoding: Next.js
 // 16.4.5+ drops a route handler's Content-Encoding header (GHSA-pc58-hwjq-p385)
@@ -34,6 +36,10 @@ const gunzipAsync = promisify(gunzip);
 
 /** How often each server instance asks the database whether a newer snapshot exists. */
 const CHECK_MS = 5 * 60_000;
+/** How long a request waits for that check before it is answered from memory. */
+const WAIT_MS = 4_000;
+/** After a failed or slow check, answer from memory for this long before trying again. */
+const RETRY_MS = 60_000;
 const CACHE_HEADER = "public, max-age=0, s-maxage=300, stale-while-revalidate=600";
 
 type Encoding = "br" | "gzip" | "identity";
@@ -66,6 +72,19 @@ async function fixtureState(dir: string, key: string): Promise<State> {
   return { etag, hasBr: true, checkedAt: Number.POSITIVE_INFINITY, bodies: { identity: json, gzip: g, br: b }, pending: {}, derived: new Map() };
 }
 
+/** The promise's result, or an error if it takes longer than `ms`. The work itself carries on. */
+async function within<T>(work: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error("the database is slow")), ms);
+  });
+  try {
+    return await Promise.race([work, late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export interface SnapshotHandler {
   (request: Request): Promise<Response>;
   /** The snapshot as parsed JSON (same cache and ETag checks as the endpoint). */
@@ -85,17 +104,29 @@ export function snapshotHandler(snapshotKey: string, opts: { onMissing?: () => R
   const fixturesDir = process.env.SNAPSHOT_FIXTURES_DIR?.trim() || null;
   let state: State | undefined;
   let checking: Promise<State> | undefined;
+  let retryAt = 0;
 
   const fresh = (etag: string, hasBr: boolean): State => ({ etag, hasBr, checkedAt: Date.now(), bodies: {}, pending: {}, derived: new Map() });
 
-  /** Tiny query: is there a newer snapshot? Only the ETag crosses the network. */
+  /**
+   * Is there a newer snapshot? A tiny query: only the ETag crosses the network.
+   * If it changed, the new body is downloaded before the old copy is let go,
+   * so a failure halfway leaves something to serve.
+   */
   function check(): Promise<State> {
     checking ??= withReadonlyClient(async (client) => {
       const r = await client.query<{ etag: string; has_br: boolean }>("select etag, body_br is not null as has_br from snapshots where key = $1", [snapshotKey]);
       const row = r.rows[0];
       if (!row) throw new MissingSnapshot(snapshotKey);
-      state = state && state.etag === row.etag ? { ...state, hasBr: row.has_br, checkedAt: Date.now() } : fresh(row.etag, row.has_br);
-      return state;
+      if (state?.etag === row.etag) return (state = { ...state, hasBr: row.has_br, checkedAt: Date.now() });
+      const next = fresh(row.etag, row.has_br);
+      const column = row.has_br ? "body_br" : "body_gzip";
+      // Pinned to the ETag we advertise, so headers and body always match.
+      const b = await client.query<{ body: Buffer | null }>(`select ${column} as body from snapshots where key = $1 and etag = $2`, [snapshotKey, row.etag]);
+      const body = b.rows[0]?.body;
+      if (!body) throw new Error("snapshot changed while reading");
+      next.bodies[row.has_br ? "br" : "gzip"] = body;
+      return (state = next);
     }).finally(() => {
       checking = undefined;
     });
@@ -128,9 +159,14 @@ export function snapshotHandler(snapshotKey: string, opts: { onMissing?: () => R
   async function current(want: "br" | "gzip"): Promise<State> {
     if (fixturesDir) return (state ??= await fixtureState(fixturesDir, snapshotKey));
     if (!state) return coldLoad(want);
-    // Stale: answer from memory now, look for a newer snapshot in the background.
-    if (Date.now() - state.checkedAt >= CHECK_MS) check().catch(() => {});
-    return state;
+    if (Date.now() - state.checkedAt < CHECK_MS || Date.now() < retryAt) return state;
+    try {
+      return await within(check(), WAIT_MS);
+    } catch (err) {
+      if (err instanceof MissingSnapshot) throw err; // gone, not unreachable
+      retryAt = Date.now() + RETRY_MS;
+      return state;
+    }
   }
 
   /** The uncompressed JSON, from whichever body is already in memory. */
