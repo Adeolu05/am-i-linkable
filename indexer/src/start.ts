@@ -13,7 +13,8 @@ import { formatCycle, runCycle } from "./cycle";
 import { openDb } from "./db/client";
 import { describeError, loadEnv, requireEnv } from "./env";
 import { WindowMemory } from "./memory";
-import { sourceFromEnv } from "./sources/select";
+import { RETENTION_DAYS } from "./db/store";
+import { emptyStartDaysFromEnv, sourceFromEnv } from "./sources/select";
 
 async function main() {
   loadEnv();
@@ -25,7 +26,9 @@ async function main() {
   // Loaded from the database once, then kept up to date from each cycle's blocks.
   const memory = new WindowMemory();
 
-  const { source, label } = sourceFromEnv(process.env);
+  const { source, label, kind } = sourceFromEnv(process.env);
+  // An empty database is rebuilt from the source itself (ZecBlock: the whole window).
+  const emptyStartDaysBack = emptyStartDaysFromEnv(process.env, kind, RETENTION_DAYS);
 
   let stopping = false;
   let wake: (() => void) | undefined;
@@ -48,11 +51,13 @@ async function main() {
     });
 
   const once = process.argv.includes("--once");
-  console.log(`collector started: ${once ? "single cycle" : `interval ${intervalMinutes} min`}, source ${label}`);
+  console.log(
+    `collector started: ${once ? "single cycle" : `interval ${intervalMinutes} min`}, source ${label}, an empty database starts ${emptyStartDaysBack > 0 ? `${emptyStartDaysBack} days back` : "near the tip"}`,
+  );
   while (!stopping) {
     let behind = 0;
     try {
-      const r = await runCycle({ source, openDb: () => openDb(databaseUrl), memory, snapshotMinMs: snapshotMinMinutes * 60_000 });
+      const r = await runCycle({ source, openDb: () => openDb(databaseUrl), memory, snapshotMinMs: snapshotMinMinutes * 60_000, emptyStartDaysBack });
       console.log(formatCycle(r));
       // A stalled source cannot be caught up with: wait the normal interval.
       behind = r.sourceStalledAt === null ? r.behind : 0;

@@ -48,6 +48,12 @@ export interface CycleOptions {
   memory?: WindowMemory;
   /** Minimum time between snapshot rebuilds (default 30 minutes). */
   snapshotMinMs?: number;
+  /**
+   * With an empty database, start this many days back instead of near the tip,
+   * so the collector rebuilds the whole window from its block source by itself
+   * (no dump-based backfill needed). 0 or unset: start near the tip.
+   */
+  emptyStartDaysBack?: number;
 }
 
 export interface CycleResult {
@@ -77,6 +83,28 @@ export interface CycleResult {
 }
 
 const DAY_MS = 86_400_000;
+
+/**
+ * The first height whose block time is at or after `sinceMs`, found from block
+ * times alone (no assumption about block spacing beyond a starting guess).
+ * Costs a few dozen block requests, once, on an empty database.
+ */
+export async function firstHeightAtOrAfter(source: BlockSource, tip: number, sinceMs: number, now: number): Promise<number> {
+  const timeAt = async (h: number) => Date.parse((await source.block(h)).time);
+  // A first guess of one block every 20 seconds (blocks came about every 25
+  // seconds in December 2026), widened until it is old enough, so only recent
+  // blocks are ever requested.
+  const step = Math.max(1, Math.ceil((now - sinceMs) / 20_000));
+  let lo = Math.max(0, tip - step);
+  while (lo > 0 && (await timeAt(lo)) >= sinceMs) lo = Math.max(0, lo - step);
+  let hi = tip;
+  while (lo < hi) {
+    const mid = Math.floor((lo + hi) / 2);
+    if ((await timeAt(mid)) >= sinceMs) hi = mid;
+    else lo = mid + 1;
+  }
+  return lo;
+}
 
 export async function runCycle(opts: CycleOptions): Promise<CycleResult> {
   const now = opts.now ?? (() => new Date());
@@ -122,7 +150,11 @@ export async function runCycle(opts: CycleOptions): Promise<CycleResult> {
     let from: number;
     if (reorgFrom !== null) from = reorgFrom;
     else if (stored !== null) from = stored + 1;
-    // Empty database: start near the tip (the backfill is what loads history).
+    // Empty database: rebuild the window from the source when asked to...
+    else if ((opts.emptyStartDaysBack ?? 0) > 0) {
+      from = await firstHeightAtOrAfter(opts.source, tip, now().getTime() - opts.emptyStartDaysBack! * DAY_MS, now().getTime());
+    }
+    // ...otherwise start near the tip (the dump-based backfill loads history).
     else from = Math.max(0, tip - maxBlocks + 1);
     const to = Math.min(tip, from + maxBlocks - 1);
 

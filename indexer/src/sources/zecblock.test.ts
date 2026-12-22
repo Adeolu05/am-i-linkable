@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { SourceNotReadyError } from "../source-errors";
 import { classifyTx } from "../turnstile";
 import { retryAfterMs, ZecBlockClient, zecBlockToSourceBlock, zecBlockTxToRawTx, type ZecBlockBlock, type ZecBlockTx } from "./zecblock";
-import { sourceFromEnv } from "./select";
+import { emptyStartDaysFromEnv, sourceFromEnv } from "./select";
 
 const vb = (total: string, p: { sapling?: string; orchard?: string; ironwood?: string } = {}) => ({
   value_balance: total,
@@ -191,5 +191,15 @@ describe("DATA_SOURCE", () => {
     expect(sourceFromEnv({}).label).toMatch(/3xpl/);
     expect(sourceFromEnv({ DATA_SOURCE: "zecblock" }).label).toBe("https://api.zecblock.com");
     expect(() => sourceFromEnv({ DATA_SOURCE: "blockchair" })).toThrow(/DATA_SOURCE/);
+  });
+
+  it("rebuilds an empty database from ZecBlock by default, and only starts near the tip with 3xpl", () => {
+    expect(sourceFromEnv({ DATA_SOURCE: "zecblock" }).kind).toBe("zecblock");
+    expect(emptyStartDaysFromEnv({}, "zecblock", 30)).toBe(30);
+    expect(emptyStartDaysFromEnv({}, "3xpl", 30)).toBe(0);
+    expect(emptyStartDaysFromEnv({ EMPTY_START_DAYS: "0" }, "zecblock", 30)).toBe(0);
+    expect(emptyStartDaysFromEnv({ EMPTY_START_DAYS: "7" }, "3xpl", 30)).toBe(7);
+    expect(() => emptyStartDaysFromEnv({ EMPTY_START_DAYS: "31" }, "zecblock", 30)).toThrow(/EMPTY_START_DAYS/);
+    expect(() => emptyStartDaysFromEnv({ EMPTY_START_DAYS: "soon" }, "zecblock", 30)).toThrow(/EMPTY_START_DAYS/);
   });
 });

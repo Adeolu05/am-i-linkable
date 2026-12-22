@@ -5,7 +5,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { beforeEach, describe, expect, it } from "vitest";
-import { runCycle, type BlockSource } from "./cycle";
+import { firstHeightAtOrAfter, runCycle, type BlockSource } from "./cycle";
 import type { DbHandle } from "./db/client";
 import { gunzipSync, brotliDecompressSync } from "node:zlib";
 import { decodeShields, type ShieldsPayload, type StatsPayload } from "@ail/core";
@@ -185,6 +185,59 @@ describe("runCycle", () => {
     };
     await expect(runCycle({ source: chain, openDb: handle, now: () => NOW })).rejects.toThrow("source down");
     expect([opened, closed]).toEqual([1, 1]);
+  });
+});
+
+describe("an empty database rebuilt from the source (no dump backfill)", () => {
+  // 2,000 blocks of history at 75 seconds each: about 41 hours.
+  const longChain = () => {
+    const chain = new FakeChain(5000);
+    for (let h = 3000; h < 5000 - 20; h++) chain.put(h, "a");
+    return chain;
+  };
+  const HOUR = 3_600_000;
+
+  it("starts at the first block inside the window, not near the tip, and keeps going until it reaches the tip", async () => {
+    const chain = longChain();
+    // 6 hours back = 288 blocks at 75 seconds.
+    const opts = { source: chain, openDb: handle, now: () => NOW, maxBlocksPerCycle: 100, emptyStartDaysBack: 0.25, snapshot: false };
+    const first = await runCycle(opts);
+    expect(first).toMatchObject({ blocksAdded: 100, indexedHeight: 5000 - 288 + 99, behind: 189 });
+    expect((await heights())[0]).toBe(5000 - 288);
+    // The search costs a few dozen requests, not one per block of history.
+    expect(chain.requests).toBeLessThan(100 + 40);
+
+    // Later cycles carry on from where it stopped: no second search, no gap.
+    await runCycle(opts);
+    const last = await runCycle(opts);
+    expect(last).toMatchObject({ indexedHeight: 5000, behind: 0 });
+    const all = await heights();
+    expect(all).toHaveLength(289);
+    expect(all.every((h, i) => i === 0 || h === all[i - 1]! + 1)).toBe(true);
+  });
+
+  it("finds the start from block times alone, whatever the block spacing", async () => {
+    const chain = longChain();
+    const since = NOW.getTime() - 10 * HOUR;
+    const h = await firstHeightAtOrAfter(chain, 5000, since, NOW.getTime());
+    expect(Date.parse((await chain.block(h)).time)).toBeGreaterThanOrEqual(since);
+    expect(Date.parse((await chain.block(h - 1)).time)).toBeLessThan(since);
+
+    // Blocks faster than the first guess allows for (18 seconds): the search widens instead of starting too late.
+    const fast = new FakeChain(5000);
+    fast.blocks.clear();
+    for (let i = 3000; i <= 5000; i++) {
+      fast.put(i, "a");
+      fast.blocks.get(i)!.time = new Date(NOW.getTime() - (5000 - i) * 18_000).toISOString();
+    }
+    const f = await firstHeightAtOrAfter(fast, 5000, NOW.getTime() - 5 * HOUR, NOW.getTime());
+    expect(f).toBe(5000 - (5 * HOUR) / 18_000);
+  });
+
+  it("still starts near the tip when not asked to rebuild", async () => {
+    const chain = longChain();
+    await runCycle({ source: chain, openDb: handle, now: () => NOW, maxBlocksPerCycle: 5, emptyStartDaysBack: 0, snapshot: false });
+    expect(await heights()).toEqual([4996, 4997, 4998, 4999, 5000]);
   });
 });
 
