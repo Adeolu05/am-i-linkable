@@ -7,7 +7,7 @@
 
 import { checkWithdrawal, formatZec, parseZecToZat, pickCommonExample, pickRiskyExample, type CheckResult } from "@ail/core";
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { PoolCanvas } from "@/components/PoolCanvas";
 import { handOverAmount } from "@/lib/amountHash";
 import { poolLayout } from "@/lib/pool";
@@ -26,6 +26,18 @@ export function LivePool() {
   const [now] = useState(() => Date.now());
   const [narrow, setNarrow] = useState(false);
   const ready = data.status === "ready" ? data : null;
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  // On a slow connection someone can type before the page's scripts have
+  // loaded. The field still holds that text when the page comes alive; take it
+  // over, or the next update would wipe it.
+  useEffect(() => {
+    const typed = inputRef.current?.value ?? "";
+    if (typed !== "") {
+      setValue(typed);
+      setSettled(typed);
+    }
+  }, []);
 
   // Wait for a short pause in typing before matching, so the picture doesn't flicker.
   useEffect(() => {
@@ -103,6 +115,7 @@ export function LivePool() {
               className={`flex items-center gap-3 rounded-[10px] border-[1.5px] bg-sheet px-4 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent ${tone ? tone.border : "border-line-strong"}`}
             >
               <input
+                ref={inputRef}
                 id={inputId}
                 inputMode="decimal"
                 autoComplete="off"

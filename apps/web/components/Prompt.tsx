@@ -5,7 +5,7 @@
 // in memory, /check and /linked run in place). Anything passed as children sits
 // inside the form, under the field.
 
-import { useId, type ReactNode } from "react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
 
 export function Prompt({
   label,
@@ -34,6 +34,15 @@ export function Prompt({
 }) {
   const inputId = useId();
   const errorId = useId();
+  const inputRef = useRef<HTMLInputElement>(null);
+  // On a slow connection someone can type before the page's scripts have
+  // loaded. The field still holds that text when the page comes alive; hand it
+  // to the parent, or the next update would wipe it.
+  useEffect(() => {
+    const typed = inputRef.current?.value ?? "";
+    if (typed !== "" && typed !== value) onChange(typed);
+    // Deliberately once, when the page comes alive: later typing goes through onChange.
+  }, []);
   return (
     <form
       noValidate
@@ -48,6 +57,7 @@ export function Prompt({
       <div className="flex max-w-[600px] flex-wrap items-stretch gap-2.5">
         <div className="flex min-w-0 flex-1 basis-56 items-center gap-2 rounded-[4px] border border-line-strong bg-sheet px-3.5 focus-within:border-ink focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent">
           <input
+            ref={inputRef}
             id={inputId}
             inputMode={mode === "amount" ? "decimal" : "text"}
             autoComplete="off"

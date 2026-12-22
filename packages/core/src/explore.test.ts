@@ -25,6 +25,30 @@ describe("examples", () => {
     expect(r.kind === "result" && r.risk).toBe("low");
   });
 
+  it("picks the same risky examples as checking every recent deposit in full", () => {
+    // 3,000 deposits over two days: mostly crowds on round amounts, some unique.
+    let seed = 42;
+    const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+    const events = Array.from({ length: 3000 }, () =>
+      ev(rnd() < 0.8 ? [100_000_000, 250_000_000, 1_000_000_000][Math.floor(rnd() * 3)]! : 5_000_000 + Math.floor(rnd() * 900_000_000), 0.1 + rnd() * 47),
+    );
+    // The newest deposits: a pair (crowd of two, still high risk) and a triple (crowd of three, not).
+    events.push(ev(333_333_333, 0.01), ev(333_333_333, 0.02), ev(444_444_444, 0.03), ev(444_444_444, 0.04), ev(444_444_444, 0.05));
+    const big = new ShieldIndex(events);
+    // The slow way: a full check of every recent deposit, newest first.
+    const slow: number[] = [];
+    for (const e of [...events].sort((a, b) => b.time - a.time)) {
+      const p = e.amountZat - 15_000;
+      const r = checkWithdrawal(BigInt(p), NOW, big);
+      if (r.kind === "result" && r.risk === "high") slow.push(p);
+      if (slow.length >= 5) break;
+    }
+    expect(slow).toHaveLength(5);
+    expect(slow.slice(0, 2)).toEqual([333_333_333 - 15_000, 333_333_333 - 15_000]);
+    expect(slow).not.toContain(444_444_444 - 15_000);
+    for (let i = 0; i < 5; i++) expect(pickRiskyExample(big, NOW, () => i / 5)).toBe(slow[i]);
+  });
+
   it("returns null when nothing qualifies", () => {
     const empty = new ShieldIndex([]);
     expect(pickRiskyExample(empty, NOW)).toBeNull();

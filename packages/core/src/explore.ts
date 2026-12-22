@@ -2,7 +2,7 @@
 // Pure: they read the already-downloaded deposits and send nothing anywhere.
 
 import { isDust } from "./dust";
-import { checkWithdrawal, COMMON_SET_SIZE, FEE_BAND_ZAT, ShieldIndex, WINDOW_DAYS } from "./match";
+import { checkWithdrawal, COMMON_SET_SIZE, FEE_BAND_ZAT, riskFor, ShieldIndex, WINDOW_DAYS } from "./match";
 
 const DAY = 86_400_000;
 const TYPICAL_FEE_ZAT = 15_000;
@@ -21,8 +21,11 @@ export function pickRiskyExample(index: ShieldIndex, now: number, random: () => 
   for (const e of recent) {
     const p = e.amountZat - TYPICAL_FEE_ZAT;
     if (isDust(BigInt(p)) || p < 1_000_000) continue; // skip tiny amounts
-    const r = checkWithdrawal(BigInt(p), now, index);
-    if (r.kind === "result" && r.risk === "high") found.push(p);
+    // This deposit itself matches p and is under two days old, so the result
+    // is high risk exactly when the crowd is one or two (riskFor). Counting is
+    // a binary search. Running the full check on every recent deposit instead
+    // froze slower phones for over half a second when the data arrived.
+    if (riskFor(index.anonymitySet(p), now - e.time) === "high") found.push(p);
     if (found.length >= 5) break;
   }
   return pick(found, random);
