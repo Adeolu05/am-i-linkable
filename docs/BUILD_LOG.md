@@ -690,3 +690,34 @@ amount typed before the page finishes loading, and dependency housekeeping.
   so the move can wait until there is a reason and time to check it on Vercel.
 - A linter trial (Biome) found one unused import in a test, now removed, and
   nothing else that was a bug, so no linter was added.
+
+## 2026-12-22: Audit follow-ups, part four: a lighter first load
+
+The home page shows its first result sooner on a slow connection: 2.7 s
+instead of 4.1 s on simulated Fast 3G, 9 s instead of about 14 s on Slow 3G
+(first visit, phone-sized window, local production build).
+
+- **The deposits file now arrives in two parts in one download**
+  (`/api/v2/shields`): times and amounts first, transaction ids after, with a
+  single line break between them. Counting matches needs only the first part,
+  which is 46% of the file, so the home page starts working there. The file is
+  also 23% smaller than version 1 (columns compress better than rows). It is
+  still one request and the same bytes for everyone, and still ordinary JSON.
+- **Version 1 is unchanged** (`/api/v1/shields`, byte for byte), for ZecHub's
+  tools page and anyone else reading it. Both come from the one stored
+  snapshot: the server makes version 2 from the copy it already holds, once
+  per update, so the database sends nothing extra. One route serves both
+  versions so that they share that copy.
+- **The check page still waits for the whole file.** Pressing Check must never
+  happen while a download is running, or the receipt could not show that a
+  check adds no request. If version 2 is missing, broken or cut short, the
+  pages fall back to version 1.
+- **The privacy receipt counts requests by when they started.** It used to
+  compare how many requests the browser had finished recording, so the page's
+  own code, still arriving on a slow connection when the result appeared,
+  could show up as "requests since check".
+- **The tab icon is now part of the page** (a data URL). As a file (added
+  earlier today), Chrome fetched it again whenever the address changed, and
+  after "See what to do" that fetch appeared in the receipt as a request made
+  after the check. It carried nothing, but the receipt must read zero.
+  `/favicon.ico` and `/apple-icon.png` remain as plain files.

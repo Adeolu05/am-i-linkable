@@ -17,7 +17,7 @@ funded it, using only public amounts and timing?
   the 21M ZEC supply.
 - **Now**, the current time.
 - **Recent deposits**: every non-dust shield event from the last 30 days
-  (`GET /api/v1/shields`; identical for every visitor). P itself never leaves
+  (`GET /api/v2/shields`; identical for every visitor). P itself never leaves
   the browser.
 
 Each deposit carries its time, amount, pool and the **first 12 hex characters

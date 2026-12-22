@@ -30,7 +30,9 @@ described below.
 
 Every data file is static and the same for every visitor who requests it:
 
-- `/api/v1/shields` and `/api/v1/stats`: the same bytes for everyone.
+- `/api/v2/shields` (what the pages load), `/api/v1/shields` (the same
+  deposits in the older layout, kept for other sites) and `/api/v1/stats`: the
+  same bytes for everyone.
 - `/api/v1/buckets/<bits>/<bucket-id>`: the same bytes for everyone who asks
   for that bucket. The path holds only the bit length and the bucket number;
   anything else is rejected. The stats payload publishes the plan, including
