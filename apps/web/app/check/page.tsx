@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import { SectionHead } from "@/components/Panel";
+import { pageMeta } from "@/lib/site";
 import { CheckClient } from "./CheckClient";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMeta({
+  path: "/check",
   title: "Before you move",
   description: "Check whether withdrawing an amount from a Zcash shielded pool could be linked to a recent deposit. Runs entirely in your browser.",
-};
+});
 
 const how = [
   ["Same file for everyone", "Opening this page downloads every deposit into the shielded pools from the last 30 days. Everyone gets identical bytes, so the download says nothing about you."],

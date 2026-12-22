@@ -377,7 +377,8 @@ function Result({
               <h3 className="text-[15px] font-semibold">
                 {n > result.matches.length ? `The newest ${result.matches.length} matching deposits` : "Matching deposits"}
               </h3>
-              <div className="mt-3 overflow-x-auto">
+              {/* Focusable, so a keyboard can scroll it sideways when it is wider than the screen. */}
+              <div className="mt-3 overflow-x-auto" tabIndex={0} role="region" aria-label="Matching deposits table">
                 <table className="w-full border-y border-line text-left text-sm sm:text-[15px]">
                   <thead className="text-sm text-ink-muted">
                     <tr className="border-b border-line">

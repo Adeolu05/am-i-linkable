@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import { SectionHead } from "@/components/Panel";
+import { pageMeta } from "@/lib/site";
 import { LinkedClient } from "./LinkedClient";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMeta({
+  path: "/linked",
   title: "Have I been linked?",
   description:
     "Check whether a transparent Zcash address's recent shield and unshield activity may be linkable, without telling the server which address you checked.",
-};
+});
 
 const how = [
   ["Checked on your device", "The address is validated and hashed (SHA-256) in this page. Neither the address nor its hash is sent anywhere."],

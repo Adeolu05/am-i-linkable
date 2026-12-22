@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Mono, Public_Sans, Spectral } from "next/font/google";
 import Link from "next/link";
 import { NavLinks, NavStatus, ThemeToggle } from "@/components/Chrome";
+import { pageMeta, SITE_NAME, SITE_URL } from "@/lib/site";
 import "./globals.css";
 
 // next/font downloads the fonts at build time and serves them from our own
@@ -11,9 +12,9 @@ const sans = Public_Sans({ subsets: ["latin"], variable: "--font-public-sans", d
 const mono = IBM_Plex_Mono({ subsets: ["latin"], weight: ["400", "500"], variable: "--font-plex-mono", display: "swap" });
 
 export const metadata: Metadata = {
-  title: { default: "Am I Linkable?", template: "%s · Am I Linkable?" },
-  description:
-    "A free tool that tells Zcash users whether their transparent-to-shielded movements can be linked, without learning what they checked.",
+  metadataBase: new URL(SITE_URL),
+  ...pageMeta({ path: "/" }),
+  title: { default: SITE_NAME, template: `%s · ${SITE_NAME}` },
   referrer: "no-referrer",
 };
 
