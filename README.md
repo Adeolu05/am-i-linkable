@@ -122,8 +122,6 @@ your browser
   risk" result means a pattern exists, not that anyone has linked you.
 - **Scope.** Transparent-to-transparent payments and moves between shielded
   pools are not checked.
-- **One open audit item.** On Vercel the CSP currently allows inline scripts
-  (scripts still load only from this site); see [docs/AUDIT.md](docs/AUDIT.md).
 
 ## Run it locally
 

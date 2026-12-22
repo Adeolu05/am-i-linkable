@@ -626,3 +626,28 @@ which only read `.next/server/app/`, found nothing and fell back. The build
 script now reads both folders, and when it finds no pages it lists in the
 build log where they are. The Vercel log for `408f874` shows `[csp] ok`, and
 `/`, `/check` and `/linked` load and run under the new policy.
+
+## 2026-12-22: Audit follow-ups, part one
+
+A full audit of the project (security, privacy, accessibility, performance,
+tests, docs, operations) scored the privacy and security work highest and the
+things around the product lowest. This is the first batch of fixes.
+
+- **Link previews and icons.** Links shared on X, Discord or Telegram now show
+  a card (title, description and an image), and the browser tab has an icon.
+  Added `robots.txt` (pages allowed, `/api/` not) and `sitemap.xml`. All of it
+  is served from this origin; nothing changes for visitors.
+- **A real 404 page**, with links to both tools, instead of the framework's
+  default. It also fixes a missing main landmark the default page had.
+- **The matches table can be scrolled by keyboard** on narrow screens (it was
+  mouse and touch only).
+- **Tests run on GitHub.** A `ci` workflow runs the type check, all tests and
+  a production build on every push, and fails unless the build produced the
+  strict script policy. Until now only the secrets scan ran automatically.
+- **Docs.** `SECURITY.md` says how to report a problem. `indexer/.env.example`
+  now lists `DATA_SOURCE` and `ZECBLOCK_MIN_INTERVAL_MS`. The README no longer
+  lists the script policy as an open item (closed 21 December).
+
+Still to do from the audit: an alert when the data stalls, a backfill that
+does not depend on 3xpl, a lighter first load for the home page, keeping an
+amount typed before the page finishes loading, and dependency housekeeping.
