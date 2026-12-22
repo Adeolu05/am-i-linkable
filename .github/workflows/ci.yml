@@ -1,0 +1,49 @@
+name: ci
+
+# Type check, tests and a production build on every push and pull request.
+# The build step fails unless the strict script policy (CSP hashes) was
+# produced, so a change that would weaken it cannot pass unnoticed.
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # Actions are pinned to exact commits; the comment names the release.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      # Installs the pnpm version named in package.json ("packageManager").
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Type check
+        run: pnpm typecheck
+
+      - name: Tests
+        run: pnpm test
+
+      - name: Build with the strict script policy
+        shell: bash
+        run: |
+          pnpm build 2>&1 | tee build.log
+          grep -q "\[csp\] ok: every inline script is allowed by its hash" build.log
