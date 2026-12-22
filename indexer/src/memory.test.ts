@@ -163,7 +163,6 @@ import { gunzipSync } from "node:zlib";
 import { addressHash, toBase64, type BucketPayload } from "@ail/core";
 import { like } from "drizzle-orm";
 import { snapshots } from "./db/schema";
-import { writeSnapshots } from "./snapshot";
 
 async function storedBuckets(): Promise<Map<string, { body: string; payload: BucketPayload }>> {
   const rows = await db.select({ key: snapshots.key, gz: snapshots.bodyGzip }).from(snapshots).where(like(snapshots.key, "bucket-v1-%"));

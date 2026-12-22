@@ -671,3 +671,22 @@ amount typed before the page finishes loading, and dependency housekeeping.
   last 100,000 blocks: one every 25.0 seconds, not 75. Thirty days is about
   104,000 blocks, so a rebuild takes 14 hours or more at one request per 500
   ms. The start is found from block times, so it does not depend on the figure.
+
+## 2026-12-22: Audit follow-ups, part three
+
+- **Text typed before the page finished loading is kept.** On a slow
+  connection the amount or address field is visible seconds before the page's
+  scripts arrive, and whatever was typed in that gap was wiped when they did.
+  The fields now take over what they already hold (all three pages).
+- **The "risky amount" example no longer stalls the page.** Finding it ran the
+  full check on hundreds of recent deposits the moment the data arrived: about
+  155 ms on a laptop, over half a second on a slow phone. A deposit under two
+  days old is high risk exactly when one or two deposits match it, so the
+  search now counts matches (a binary search) and takes about 2 ms. A test
+  compares it with the slow way on 3,000 deposits.
+- **Next.js stays on 16.4 for now.** 16.5.3 builds, and the privacy audit
+  passes on it locally, but it writes many more inline scripts (36 hashes in
+  the script policy instead of 7). There is no known vulnerability in 16.4.6,
+  so the move can wait until there is a reason and time to check it on Vercel.
+- A linter trial (Biome) found one unused import in a test, now removed, and
+  nothing else that was a bug, so no linter was added.
