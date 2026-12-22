@@ -80,6 +80,7 @@ Names only; put the values in `indexer/.env` locally (see
 | `THREEXPL_MIN_INTERVAL_MS` | backfill, start | Minimum gap between 3xpl requests (default 1500 ms with a key, 2400 ms without). |
 | `DATA_SOURCE` | start | Where blocks come from: `3xpl` (default) or `zecblock` (ZecBlock's public API, no key). Leave unset unless switching on purpose. |
 | `ZECBLOCK_MIN_INTERVAL_MS` | start | Minimum gap between ZecBlock requests (default 500 ms). Their terms ask users not to send excessive automated requests. |
+| `EMPTY_START_DAYS` | start | How many days back the collector starts when the database is empty. Default: 30 with ZecBlock (it rebuilds the whole window by itself), 0 with 3xpl (start near the tip, after the dump backfill). |
 
 ### Locally (PowerShell 7)
 
@@ -107,11 +108,55 @@ it holds no database connections, so Neon can scale to zero.
 3. Add the variables above in the service's Variables tab.
 4. Run migrations once, either locally with `pnpm --filter indexer migrate` or
    as a one-off Railway command: `node --import tsx src/migrate.ts`.
-5. Run the backfill once (locally is fine; it writes to the same database).
+5. With `DATA_SOURCE=zecblock` there is no backfill step: on an empty
+   database the collector rebuilds the 30-day window itself (see "Rebuilding
+   an empty database" below). With 3xpl, run the backfill once (locally is
+   fine; it writes to the same database).
 6. Deploy. The container runs `start` as a non-root user and stops cleanly on
    SIGTERM during redeploys.
 
 To build the image yourself: `docker build -f indexer/Dockerfile -t am-i-linkable-indexer .`
+
+### Rebuilding an empty database
+
+If the database is lost or replaced, run the migrations and start the
+collector with `DATA_SOURCE=zecblock`. Finding the tables empty, it looks up
+the first block of the last 30 days from block times (a few dozen requests)
+and reads forward from there, 500 blocks a cycle with no pause between cycles,
+until it reaches the tip. Nothing depends on 3xpl, whose data stops at block
+3,684,206.
+
+This is slow on purpose: one request per block, at least 500 ms apart. Blocks
+arrive about every 25 seconds (measured on ZecBlock, December 2026), so 30
+days is about 104,000 blocks and the rebuild takes 14 hours or more. While it
+runs, the site shows what has been loaded so far and its "data paused" notice
+names the newest deposit it has. Tell ZecBlock before a planned rebuild; it is
+a month of our normal traffic in one day. `EMPTY_START_DAYS=0` skips the
+rebuild and starts near the tip (the site then fills up over 30 days).
+
+### Monitoring: when the data stalls
+
+The `monitor` workflow (GitHub Actions) checks the live site every hour with
+`apps/web/scripts/check-freshness.mjs` and fails when the stats file or the
+newest deposit is more than 3 hours old. In 30 days of data the longest quiet
+gap between deposits was 27 minutes, so 3 hours of silence is a real stall.
+GitHub notifies the repository owner about a failed scheduled run (check
+that notifications for Actions are on). Once a day the same workflow runs the
+full privacy audit against the live site.
+
+When it fails:
+
+1. Read the collector's log on Railway. `source has not processed block N yet,
+   waiting` means the block source is behind; `cycle failed: ...` names the error.
+2. Check the source itself (for ZecBlock: is `https://api.zecblock.com/v1/blocks?limit=1`
+   moving?). If it is down for long, the other source can be selected with
+   `DATA_SOURCE`, if it is working.
+3. While you fix it, the site keeps answering from the data it has and says
+   so after 6 hours ("Data paused"). You can switch the workflow off in the
+   Actions tab to stop the hourly notices, and on again afterwards.
+
+GitHub switches scheduled workflows off after 60 days without activity in a
+public repository; it sends a notice first, and one click turns them back on.
 
 ## Database egress (read this before running things locally)
 

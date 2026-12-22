@@ -651,3 +651,23 @@ things around the product lowest. This is the first batch of fixes.
 Still to do from the audit: an alert when the data stalls, a backfill that
 does not depend on 3xpl, a lighter first load for the home page, keeping an
 amount typed before the page finishes loading, and dependency housekeeping.
+
+## 2026-12-22: Audit follow-ups, part two
+
+- **A stall is now reported.** When 3xpl froze, nothing told us; the site sat
+  stale until someone looked. A `monitor` workflow now checks the live site
+  every hour (`apps/web/scripts/check-freshness.mjs`) and fails when the stats
+  file or the newest deposit is more than 3 hours old, which makes GitHub
+  notify the owner. The longest quiet gap in 30 days of deposits was 27
+  minutes. The same workflow runs the full privacy audit against the live site
+  once a day.
+- **An empty database rebuilds itself.** The only way to load 30 days of
+  history was the dump backfill, which reads 3xpl, and 3xpl stops at block
+  3,684,206. With ZecBlock the collector now finds the first block of the
+  window from block times and reads forward to the tip on its own
+  (`EMPTY_START_DAYS`, default 30 with ZecBlock). A running database is not
+  affected: the collector continues from its last block exactly as before.
+- **Blocks are faster than the docs assumed.** Measured on ZecBlock over the
+  last 100,000 blocks: one every 25.0 seconds, not 75. Thirty days is about
+  104,000 blocks, so a rebuild takes 14 hours or more at one request per 500
+  ms. The start is found from block times, so it does not depend on the figure.
