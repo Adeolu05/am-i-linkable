@@ -1,5 +1,5 @@
-// Is the live data still moving? Used by the hourly "monitor" workflow, and
-// handy by hand:
+// Is the live data still moving? Used by the "monitor" workflow, and handy by
+// hand (an uptime service watches /api/health, which has the same rule):
 //
 //   node apps/web/scripts/check-freshness.mjs https://am-i-linkable.vercel.app
 //

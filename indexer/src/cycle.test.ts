@@ -361,11 +361,15 @@ describe("shields snapshot", () => {
     const statsRow = await readSnapshot(STATS_SNAPSHOT_KEY);
     const stats = JSON.parse(gunzipSync(statsRow.bodyGzip).toString("utf8")) as StatsPayload;
     expect(stats).toMatchObject({ v: 2, tipHeight: 1000, windowDays: 30 });
+    // The newest deposit's own time, for the health check (not the time of the rebuild).
+    const newest = Math.max(...decodeShields(payload).map((e) => e.time));
+    expect(stats.newestDepositAt).toBe(new Date(newest).toISOString());
     expect(stats.stats.last24h).toMatchObject({ deposits: 1, withdrawals: 2, matched: 0, standOut: 0 });
     expect(statsRow.etag).toBe(etagFor(gunzipSync(statsRow.bodyGzip)));
     expect(statsRow.jsonBytes).toBeLessThan(1000);
     // Aggregates only: no lists, no txids, no addresses; every value is a count
-    // or setting, apart from the generation time.
+    // or setting, apart from the two times: the rebuild and the newest deposit
+    // (public already, as the last time in the deposits file).
     const leaves: [string, unknown][] = [];
     const walk = (v: unknown, at: string): void => {
       expect(Array.isArray(v), `${at} is a list`).toBe(false);
@@ -373,7 +377,7 @@ describe("shields snapshot", () => {
       else leaves.push([at, v]);
     };
     walk(stats, "stats");
-    for (const [at, v] of leaves) expect(typeof v === "number" || (at === "stats.generatedAt" && typeof v === "string"), at).toBe(true);
+    for (const [at, v] of leaves) expect(typeof v === "number" || (["stats.generatedAt", "stats.newestDepositAt"].includes(at) && typeof v === "string"), at).toBe(true);
     expect(gunzipSync(statsRow.bodyGzip).toString()).not.toMatch(/cccccccccccc|t[13][1-9A-HJ-NP-Za-km-z]{33}/);
     expect(payload.rows).toEqual([[0, 250_000_000, 1, "cccccccccccc"]]);
     const json = gunzipSync(row.bodyGzip);

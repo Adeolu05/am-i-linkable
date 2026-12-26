@@ -37,6 +37,8 @@ Every data file is static and the same for every visitor who requests it:
   for that bucket. The path holds only the bit length and the bucket number;
   anything else is rejected. The stats payload publishes the plan, including
   the smallest and largest bucket sizes (the anonymity set).
+- `/api/health`: whether the data is fresh, for an uptime service. No page
+  loads it, and it says nothing about visitors.
 
 Nothing in a response depends on who you are or on anything else you sent.
 

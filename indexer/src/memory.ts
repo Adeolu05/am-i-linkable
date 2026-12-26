@@ -176,9 +176,10 @@ export class WindowMemory {
     const unshields = events.filter((e) => e.direction === "unshield");
     const generatedAt = now.toISOString();
     const stats: LinkStats = computeLinkStats(shields, unshields, now.getTime());
+    const newest = shields.reduce((latest, s) => Math.max(latest, s.time), 0);
     return {
       shields: encodeShields(shields, { generatedAt, tipHeight, windowDays: RETENTION_DAYS }),
-      stats: { v: 2, generatedAt, tipHeight, windowDays: RETENTION_DAYS, stats },
+      stats: { v: 2, generatedAt, tipHeight, windowDays: RETENTION_DAYS, newestDepositAt: newest > 0 ? new Date(newest).toISOString() : null, stats },
       shieldCount: shields.length,
     };
   }

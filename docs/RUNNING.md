@@ -136,13 +136,29 @@ rebuild and starts near the tip (the site then fills up over 30 days).
 
 ### Monitoring: when the data stalls
 
-The `monitor` workflow (GitHub Actions) checks the live site every hour with
-`apps/web/scripts/check-freshness.mjs` and fails when the stats file or the
-newest deposit is more than 3 hours old. In 30 days of data the longest quiet
-gap between deposits was 27 minutes, so 3 hours of silence is a real stall.
-GitHub notifies the repository owner about a failed scheduled run (check
-that notifications for Actions are on). Once a day the same workflow runs the
-full privacy audit against the live site.
+The data counts as stalled when the collector's last publish or the newest
+deposit is more than 3 hours old. In 30 days of data the longest quiet gap
+between deposits was 27 minutes, so 3 hours of silence is a real stall. Two
+things watch for it:
+
+- **An uptime service on `/api/health`** (the fast one). The page answers 200
+  while the data is fresh and 503 when it has stalled or cannot be read. Point
+  the service at `https://am-i-linkable.vercel.app/api/health` with a plain
+  HTTP(S) check every 5 minutes: anything but 200 is "down". The exact address
+  matters, since query parameters are refused. A healthy answer is cached for
+  up to an hour, never past the moment the data would turn stale, so checks
+  this frequent do not keep the database awake. An outage of the database
+  itself can therefore take up to an hour or so to show.
+- **The `monitor` workflow (GitHub Actions)**, a second opinion from outside.
+  It runs `apps/web/scripts/check-freshness.mjs`, and once a day the full
+  privacy audit, against the live site. It asks for an hourly run, but GitHub
+  starts scheduled runs when it has room: from 23 to 26 December 2026 they came
+  4 to 8 hours apart. GitHub notifies the repository owner about a failed run
+  (check that notifications for Actions are on).
+
+After a deployment that adds `/api/health`, it answers 503 until the collector
+has published once with the new code, because the stats file does not yet say
+when the newest deposit was made.
 
 When it fails:
 
@@ -153,7 +169,7 @@ When it fails:
    `DATA_SOURCE`, if it is working.
 3. While you fix it, the site keeps answering from the data it has and says
    so after 6 hours ("Data paused"). You can switch the workflow off in the
-   Actions tab to stop the hourly notices, and on again afterwards.
+   Actions tab to stop its notices, and on again afterwards.
 
 GitHub switches scheduled workflows off after 60 days without activity in a
 public repository; it sends a notice first, and one click turns them back on.
@@ -164,7 +180,7 @@ Neon's free plan meters data sent **out of** the database (5 GB a month).
 The production design keeps that small:
 
 - The collector loads the 30-day window into memory **once** at startup, then
-  updates it from the blocks it fetches from 3xpl. Snapshots are rebuilt from
+  updates it from the blocks it fetches. Snapshots are rebuilt from
   memory (no database reads) at most every `SNAPSHOT_MIN_MINUTES`, and only
   when something changed. The bucket plan comes back as per-prefix counts, not
   hashes, and writes use no `RETURNING`.

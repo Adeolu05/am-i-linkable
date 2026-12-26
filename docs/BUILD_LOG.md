@@ -736,3 +736,19 @@ database fails or is slow, the old copy is served and the next try is a minute
 later, so an outage never makes visitors wait on every request. An address
 bucket that has been removed now answers "reload the plan" straight away
 instead of serving its last copy. The number of database reads is unchanged.
+
+## 2026-12-26: A health page for an uptime service
+
+The `monitor` workflow asks GitHub for an hourly run, but from 23 to 26
+December its runs came 4 to 8 hours apart, so a stall could have gone
+unreported for around 11 hours. `GET /api/health` lets an uptime service watch
+instead: 200 while the last publish and the newest deposit are both under 3
+hours old, 503 when either is older, missing, or cannot be read.
+
+- **It reads only the small stats file**, which now also carries the time of
+  the newest deposit. That time was already public in the deposits file.
+- **It does not keep the database awake.** A healthy answer is cached for up
+  to an hour, but never past the moment the data would turn stale. A bad
+  answer is never cached.
+- The workflow stays as a second opinion, and for the daily privacy audit. The
+  docs no longer call it hourly.

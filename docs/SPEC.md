@@ -161,7 +161,8 @@ never scans events.
   blended into a crowd of 10 or more, for the last 24 hours (each compared with
   the 29 days before it) and for the last 23 days (each compared with the 7
   days before it). Every withdrawal counted has its full lookback inside the
-  data; see docs/MATCHING.md. A few hundred bytes, same ETag/cache headers. The home page loads only this; the
+  data; see docs/MATCHING.md. It also says when the newest deposit was made
+  (`newestDepositAt`). A few hundred bytes, same ETag/cache headers. The home page loads only this; the
   full deposit list is downloaded on `/check`.
 - `GET /api/v1/buckets/<bits>/<bucket-id>` (live, snapshots `bucket-v1-<bits>-<id>`):
   one address bucket for "Have I been linked?". The stats payload carries the
@@ -171,6 +172,9 @@ never scans events.
   400, and another bit length gets 409 "reload the plan" with no data. Gzip
   only, no timestamps inside, so a bucket's bytes and ETag change only when its
   contents do. Format and field rationale: docs/PRIVACY.md.
+- `GET /api/health` (live, reads `stats-v1`): 200 while the last publish and the
+  newest deposit are both under 3 hours old, otherwise 503. For an uptime
+  service; see docs/RUNNING.md.
 - `GET /api/v1/weather.json`: aggregates for the pool weather page.
 
 ## 2. Web app

@@ -114,6 +114,12 @@ export interface StatsPayload {
   generatedAt: string;
   tipHeight: number | null;
   windowDays: number;
+  /**
+   * When the newest deposit in the window was made; null when there is none.
+   * Read by GET /api/health: a frozen block source keeps `generatedAt` moving
+   * but not this. Absent in files written before 26 December 2026.
+   */
+  newestDepositAt?: string | null;
   stats: LinkStats;
   /** The current address-bucket plan for "Have I been linked?" (absent before buckets existed). */
   buckets?: BucketPlanInfo;

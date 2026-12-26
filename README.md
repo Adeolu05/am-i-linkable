@@ -115,8 +115,9 @@ your browser
   nothing about it. Movements of 0.001 ZEC or less (dust) are left out.
 - **One data source at a time.** Live chain data comes from ZecBlock (it came
   from 3xpl until 3xpl stopped processing Zcash at block 3,684,206 in December
-  2026). If the source is wrong or down, so are we: an hourly check of the
-  live site reports a stall, and the site says "Data paused" after 6 hours.
+  2026). If the source is wrong or down, so are we: `/api/health` answers
+  503 once the data is 3 hours old, for an uptime service to watch, and the
+  site says "Data paused" after 6 hours.
   The source only ever sees our collector, never visitors.
 - **A risk signal, not proof.** The heuristics use public amounts and timing
   only. Someone with exchange records or network data may know more; a "high
