@@ -285,7 +285,15 @@ function Result({
         </dl>
       </section>
 
-      {result.risk === "low" ? (
+      {result.risk === "low" && n > 0 && n < COMMON_SET_SIZE ? (
+        <section className="rounded-[var(--radius-sheet)] bg-risk-low-bg px-6 py-5 text-risk-low">
+          <h2 className="text-lg font-semibold">Lower risk, but not hidden.</h2>
+          <p className="mt-1 text-ink">
+            {n} deposits is a small crowd. An amount that {COMMON_SET_SIZE} or more deposits share hides you better. If you keep this one, withdraw it on its own, to an
+            address you haven&rsquo;t used.
+          </p>
+        </section>
+      ) : result.risk === "low" ? (
         <section className="rounded-[var(--radius-sheet)] bg-risk-low-bg px-6 py-5 text-risk-low">
           <h2 className="text-lg font-semibold">Nothing to change.</h2>
           <p className="mt-1 text-ink">
