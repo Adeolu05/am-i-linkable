@@ -80,6 +80,11 @@ describe("checkAddress", () => {
   it("explains shielded, unified and testnet addresses instead of checking them", () => {
     expect(checkAddress("zs1z7rejlpsa98s2rrrfkwmaxu53e4ue0ulcrw0h4x5g8jl04tak0d3mm47vdtahatqrlkngh9sly").kind).toBe("shielded");
     expect(checkAddress("u1qwerty0123456789").kind).toBe("unified");
+    expect(checkAddress("zu1qwerty0123456789").kind).toBe("shielded");
+    expect(checkAddress("tu1qwerty0123456789")).toMatchObject({ kind: "unified", message: expect.stringMatching(/transparent part/) });
+    expect(checkAddress("TU1QWERTY0123456789").kind).toBe("unified");
+    expect(checkAddress("zutest1qwerty0123456789").kind).toBe("testnet");
+    expect(checkAddress("tutest1qwerty0123456789").kind).toBe("testnet");
     expect(checkAddress("tmEZhbWHTpdKMw5it8YDspUXSMGQyFwovpU").kind).toBe("testnet");
     expect(checkAddress("hello").kind).toBe("invalid");
     expect(checkAddress("").kind).toBe("invalid");

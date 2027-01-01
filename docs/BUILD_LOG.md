@@ -782,3 +782,11 @@ amounts, among them 8, 20, 30, 50 and 310 ZEC.
 - The special wording added in the entry above is gone: nothing with a small
   crowd is low any more, so it could never show.
 - No match, 1 or 2 matches, and 10 or more matches are scored as before.
+
+## 2027-01-01: The address check knows zu1 and tu1
+
+ZIP 316 Revision 2 added two kinds of unified address: `zu1` (shielded only) and
+`tu1` (can include a transparent part). The address check called both "not a
+Zcash address". Now `zu1` gets the shielded answer, and `tu1` says payments to
+its transparent part are public and asks for the t1 address instead. The testnet
+forms are recognised as testnet.
