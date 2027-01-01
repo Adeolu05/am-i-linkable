@@ -135,8 +135,17 @@ export function checkAddress(input: string): AddressCheck {
   const s = input.trim();
   if (s === "") return { kind: "invalid", message: "Paste a transparent Zcash address (it starts with t1 or t3)." };
   const lower = s.toLowerCase();
-  if (/^(tm|t2)/.test(s) || /^(utest|ztestsapling|textest)1/.test(lower)) {
+  if (/^(tm|t2)/.test(s) || /^(utest|zutest|tutest|ztestsapling|textest)1/.test(lower)) {
     return { kind: "testnet", message: "That looks like a testnet address. This tool only covers Zcash mainnet." };
+  }
+  // ZIP 316 Revision 2: zu is shielded only, tu can hold transparent parts.
+  if (lower.startsWith("zu1")) return { kind: "shielded", message: SHIELDED_MESSAGE };
+  if (lower.startsWith("tu1")) {
+    return {
+      kind: "unified",
+      message:
+        "This is a newer kind of unified address. It can include a transparent part, and payments to that part are public. We can't check it in this form. If your wallet also showed you a transparent address (t1…), check that one instead.",
+    };
   }
   if (lower.startsWith("u1")) {
     return {
