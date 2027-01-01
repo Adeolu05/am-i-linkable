@@ -119,13 +119,11 @@ export class ShieldIndex {
   }
 }
 
-/** The core rule, in one place. */
+/** The core rule, in one place. A small crowd is never low: time weakens a link, it doesn't add deposits to hide among. */
 export function riskFor(anonymitySet: number, newestAgeMs: number | null): Risk {
   if (anonymitySet === 0 || newestAgeMs === null) return "low";
   if (anonymitySet >= COMMON_SET_SIZE) return "low";
-  const recent = newestAgeMs <= RECENT_MS;
-  if (anonymitySet <= 2) return recent ? "high" : "medium";
-  return recent ? "medium" : "low";
+  return anonymitySet <= 2 && newestAgeMs <= RECENT_MS ? "high" : "medium";
 }
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -265,8 +263,7 @@ export function checkWithdrawal(amountZat: bigint, now: number, shields: ShieldE
     reasons.push(`Only ${plural(n, "deposit")} in the last ${WINDOW_DAYS} days ${n === 1 ? "matches" : "match"} ${amount} ${what}.`);
     reasons.push(`The most recent was ${describeAge(newestAge!)} ago.`);
     if (risk === "high") reasons.push(`Withdrawing ${amount} soon may be linkable to ${n === 1 ? "that deposit" : "those deposits"} by amount and timing.`);
-    else if (risk === "medium") reasons.push(`A withdrawal of ${amount} may be linkable to ${n === 1 ? "it" : "them"}, though ${newestAge! > RECENT_MS ? "the time gap" : "the small crowd"} weakens the link.`);
-    else reasons.push(`The time gap and the number of similar deposits make a link weaker.`);
+    else reasons.push(`A withdrawal of ${amount} may be linkable to ${n === 1 ? "it" : "them"}, though ${newestAge! > RECENT_MS ? "the time gap" : "the small crowd"} weakens the link.`);
   }
 
   const suggestions: Suggestions = {};

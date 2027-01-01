@@ -767,3 +767,18 @@ found and fixed this in ZecHub's version of the check
 
 Each now says how many matched, and that a small crowd does not hide you. The
 scoring is unchanged, and so is every result with 10 or more matches.
+
+## 2027-01-01: A small crowd is medium, however old
+
+The entry above fixed the words but kept the level: 3 to 9 matches, all older
+than 7 days, still showed a green "Low risk". Three matches leave a 1 in 3
+guess, so the level now agrees with the words: medium. On the snapshot of 1
+January 2027 (block 3,739,251) this changes 1,328 of 24,930 distinct deposit
+amounts, among them 8, 20, 30, 50 and 310 ZEC.
+
+- Those results now also get the suggestions that medium results get, such as a
+  nearby amount that 10 or more deposits share.
+- Waiting is no longer offered to a small crowd as a way to reach low.
+- The special wording added in the entry above is gone: nothing with a small
+  crowd is low any more, so it could never show.
+- No match, 1 or 2 matches, and 10 or more matches are scored as before.

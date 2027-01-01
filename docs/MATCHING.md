@@ -60,14 +60,15 @@ for shielded transfers between the deposit and the withdrawal.
 |---|---|---|
 | 0 | low | low |
 | 1–2 | **high** | medium |
-| 3–9 | medium | low |
+| 3–9 | medium | medium |
 | 10 or more | low | low |
 
 - 10 or more deposits in the band: the withdrawal blends in, and an observer
   cannot tell which deposit funded it.
-- 3–9 deposits, all older than 7 days: low, because the time gap weakens the
-  link. It is still a small crowd, so the site says how many matched and never
-  says the withdrawal blends in.
+- 3–9 deposits: a small crowd. If one of them paid for the withdrawal, a blind
+  guess is right at least 1 time in 9, so this is never low. A time gap weakens
+  the link but adds nobody to hide among. (Until 1 January 2027 this was low once
+  every match was older than 7 days.)
 - 1–2 deposits: an amount match narrows it to one or two candidates.
 - 7 days: timing correlation weakens as the gap grows, but it does not vanish.
 

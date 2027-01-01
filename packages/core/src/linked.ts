@@ -6,7 +6,7 @@
 // numbers. It never names a counterparty: no other address, no other txid, no
 // other amount. See docs/PRIVACY.md for why each field is safe to publish.
 
-import { COMMON_SET_SIZE, FEE_BAND_ZAT, RECENT_MS, riskFor, WINDOW_DAYS, type Risk } from "./match";
+import { FEE_BAND_ZAT, riskFor, WINDOW_DAYS, type Risk } from "./match";
 import type { Pool } from "./shields";
 import { toBase64, toHex } from "./sha256";
 
@@ -242,13 +242,6 @@ export function explainEvent(e: DecodedEvent): EventVerdict {
     const when = e.gapMinutes === null ? "" : ` The closest was made about ${describeGap(e.gapMinutes)} before it.`;
     if (risk === "high") return { risk, headline: `Only ${plural(e.matches, "deposit")} matched this withdrawal: may be linkable`, detail: `Its amount matches so few earlier deposits that it may be linkable to ${e.matches === 1 ? "that deposit" : "one of them"}.${when}${partial}` };
     if (risk === "medium") return { risk, headline: `${plural(e.matches, "deposit")} matched this withdrawal: may be linkable`, detail: `A small crowd or a long gap weakens the link, but it may still be linkable.${when}${partial}` };
-    // Low also covers a handful of deposits with a long gap, which is no crowd to blend into.
-    if (e.matches < COMMON_SET_SIZE)
-      return {
-        risk,
-        headline: `Only ${plural(e.matches, "deposit")} matched this withdrawal, none in the ${RECENT_MS / DAY} days before it`,
-        detail: `The time gap weakens the link, but ${plural(e.matches, "deposit")} is a small crowd, so it is not hidden.${when}${partial}`,
-      };
     return { risk, headline: `${plural(e.matches, "deposit")} matched: it blends in`, detail: `Many earlier deposits could have funded it, so it blends into a crowd.${when}${partial}` };
   }
   if (e.matches === 0 || e.crowd === null) {
@@ -262,12 +255,6 @@ export function explainEvent(e: DecodedEvent): EventVerdict {
       risk,
       headline: `A later withdrawal matched this deposit: may be linkable`,
       detail: `A withdrawal${after} had a matching amount, and only ${plural(e.crowd, "deposit")} could have funded it, this one included. ${plural(e.matches, "withdrawal")} in total matched it${partial}.`,
-    };
-  if (risk === "low" && e.crowd < COMMON_SET_SIZE)
-    return {
-      risk,
-      headline: `${plural(e.matches, "later withdrawal")} matched this deposit: a weaker link, but not hidden`,
-      detail: `The most telling one${after} could have come from only ${plural(e.crowd, "deposit")}${partial}. The time gap weakens the link, but that is a small crowd.`,
     };
   return {
     risk,

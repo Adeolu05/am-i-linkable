@@ -70,7 +70,8 @@ describe("riskFor", () => {
     expect(riskFor(2, 6 * DAY)).toBe("high");
     expect(riskFor(1, 8 * DAY)).toBe("medium");
     expect(riskFor(5, DAY)).toBe("medium");
-    expect(riskFor(5, 8 * DAY)).toBe("low");
+    expect(riskFor(3, 8 * DAY)).toBe("medium");
+    expect(riskFor(9, 29 * DAY)).toBe("medium");
     expect(riskFor(COMMON_SET_SIZE, HOUR)).toBe("low");
   });
 });
@@ -143,6 +144,16 @@ describe("checkWithdrawal", () => {
     const r = result(target, [...noise, shield(target, DAY)]);
     expect(r.suggestions.wait?.find((s) => s.afterDays === 7)?.risk).toBe("medium");
     expect(r.suggestions.wait?.[0]).toEqual({ afterDays: 1, risk: "high" });
+  });
+
+  it("a few old deposits are medium, get a better amount, and are not told that waiting fixes it", () => {
+    const target = 20 * ZEC;
+    const crowd = Array.from({ length: 25 }, (_, i) => shield(19 * ZEC, (i + 2) * HOUR));
+    const r = result(target, [...crowd, ...[18, 20, 25, 27].map((d) => shield(target, d * DAY))]);
+    expect(r).toMatchObject({ risk: "medium", anonymitySet: 4 });
+    expect(r.reasons.join(" ")).toMatch(/may be linkable to them, though the time gap weakens the link/);
+    expect(r.suggestions.commonAmounts?.[0]?.anonymitySet).toBeGreaterThanOrEqual(COMMON_SET_SIZE);
+    expect(r.suggestions.wait).toBeUndefined();
   });
 
   it("suggests nearby common amounts below the plan", () => {
