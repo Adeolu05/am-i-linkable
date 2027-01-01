@@ -752,3 +752,18 @@ hours old, 503 when either is older, missing, or cannot be read.
   answer is never cached.
 - The workflow stays as a second opinion, and for the daily privacy audit. The
   docs no longer call it hourly.
+
+## 2027-01-01: A handful of old deposits is not a crowd
+
+Low risk covers two different results: 10 or more matching deposits, and 3 to 9
+that are all older than 7 days. The site used the same words for both, so an
+amount with 3 old matches was told it "blends in with the crowd". adamarkin
+found and fixed this in ZecHub's version of the check
+(ZecHub/zechub-wiki#1615). The same words were here, in four places:
+
+- the amount check's headline, now the same sentence as ZecHub's;
+- the note under it, which said there was nothing to change;
+- the address check, for withdrawals and for deposits.
+
+Each now says how many matched, and that a small crowd does not hide you. The
+scoring is unchanged, and so is every result with 10 or more matches.

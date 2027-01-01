@@ -1,7 +1,7 @@
 // Plain-language words for a check result, shared by the home page's live
 // verdict and the full result on /check, so both always say the same thing.
 
-import { COMMON_SET_SIZE, describeAge, type CheckResult, type Risk } from "@ail/core";
+import { COMMON_SET_SIZE, RECENT_MS, describeAge, type CheckResult, type Risk } from "@ail/core";
 
 type Result = Extract<CheckResult, { kind: "result" }>;
 
@@ -19,6 +19,8 @@ export function headline(r: Result): string {
   if (r.anonymitySet === 0) return "No recent deposit matches this amount.";
   if (r.risk === "high") return "Someone could connect this withdrawal to a recent deposit.";
   if (r.risk === "medium") return "This withdrawal could be linked, though the link is weaker.";
+  // Low also covers a handful of older deposits, which is no crowd to blend in with.
+  if (r.anonymitySet < COMMON_SET_SIZE) return `Only ${r.anonymitySet} deposits match this amount, but none in the last ${RECENT_MS / 86_400_000} days.`;
   return "This withdrawal blends in with the crowd.";
 }
 

@@ -177,6 +177,23 @@ describe("explanations", () => {
     expect(explainEvent({ ...base, direction: "unshield", matches: 2, crowd: null, gapMinutes: 60, lookDays: 4 }).detail).toMatch(/only compare it with the 4 days/);
   });
 
+  it("never says a handful of matches blends in", () => {
+    const old = 8 * 24 * 60;
+    for (const n of [3, 4, 9]) {
+      const w = explainEvent({ ...base, direction: "unshield", matches: n, crowd: null, gapMinutes: old });
+      expect(w.risk).toBe("low");
+      expect(w.headline).toBe(`Only ${n} deposits matched this withdrawal, none in the 7 days before it`);
+      const d = explainEvent({ ...base, direction: "shield", matches: 1, crowd: n, gapMinutes: old });
+      expect(d.risk).toBe("low");
+      for (const v of [w, d]) {
+        expect(v.headline + v.detail).not.toMatch(/blend|Many earlier|within a crowd/);
+        expect(v.detail).toMatch(/small crowd/);
+      }
+    }
+    expect(explainEvent({ ...base, direction: "unshield", matches: 10, crowd: null, gapMinutes: old }).headline).toMatch(/blends in/);
+    expect(explainEvent({ ...base, direction: "shield", matches: 2, crowd: 10, gapMinutes: old }).headline).toMatch(/within a crowd/);
+  });
+
   it("takes the worst event as the address verdict", () => {
     const ok = { ...base, direction: "unshield" as const, matches: 40, crowd: null, gapMinutes: 60 };
     const bad = { ...base, direction: "unshield" as const, matches: 1, crowd: null, gapMinutes: 60 };

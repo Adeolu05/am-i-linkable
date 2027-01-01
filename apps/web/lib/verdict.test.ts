@@ -26,6 +26,17 @@ describe("verdict words", () => {
     expect(shortSentence(r)).toBe("12 deposits fit this amount. Yours hides in the crowd.");
   });
 
+  it("a handful of older deposits is low risk, but never called a crowd", () => {
+    for (const n of [3, 4, 9]) {
+      const r = result(Array.from({ length: n }, (_, i) => ev((8 + i) * DAY, 10_000_000_000, `o${i}`)), 10_000_000_000n);
+      expect(r.risk).toBe("low");
+      expect(headline(r)).toBe(`Only ${n} deposits match this amount, but none in the last 7 days.`);
+      expect(`${headline(r)} ${shortSentence(r)}`).not.toMatch(/blend|hides|crowd/i);
+    }
+    const ten = result(Array.from({ length: 10 }, (_, i) => ev((8 + i) * DAY, 10_000_000_000, `t${i}`)), 10_000_000_000n);
+    expect(headline(ten)).toBe("This withdrawal blends in with the crowd.");
+  });
+
   it("no match at all has nothing recent to tie it to", () => {
     const r = result([ev(DAY, 500_000_000, "b")], 777_777_000n);
     expect(headline(r)).toBe("No recent deposit matches this amount.");
