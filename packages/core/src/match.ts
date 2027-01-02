@@ -23,7 +23,7 @@ import { formatZec } from "./zat";
  * leaves the pool, so unless they give their wallet's fee a planned amount is
  * checked as typed and with each usual fee added. A usual fee is one that paid
  * for at least 1 in 20 of the 442 non-dust withdrawals in a sample of every
- * 15th block over the 15 days to 1 January 2027 (blocks 3,722,335 to
+ * 15th block over the 5 days to 1 January 2027 (blocks 3,722,335 to
  * 3,739,600): 3,000 zat paid for 58%, 15,000 for 17% and 4,000 for 7%, 82%
  * together. The next, 5,000 and 6,000, paid for 4% each. The idea of
  * checking against the usual fees instead of a band is skazistp-cpu's
