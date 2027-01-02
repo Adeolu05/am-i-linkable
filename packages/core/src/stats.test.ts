@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computeLinkStats, FAIR_LOOKBACK_DAYS, FEE_BAND_ZAT, HEADLINE_LOOKBACK_DAYS, type TimedAmount } from "./index";
+import { computeLinkStats, FAIR_LOOKBACK_DAYS, HEADLINE_LOOKBACK_DAYS, type TimedAmount } from "./index";
 
 const NOW = Date.parse("2026-10-19T12:00:00Z");
 const H = 3_600_000;
@@ -9,20 +9,23 @@ const at = (hoursAgo: number, amountZat: number): TimedAmount => ({ time: NOW - 
 describe("computeLinkStats", () => {
   it("counts matches, stand-outs and crowds, only against earlier deposits", () => {
     const deposits = [
-      at(10, 500_015_000), // unique: funds a 5 ZEC withdrawal
+      at(10, 500_000_000), // unique: later withdrawn in full
+      at(11, 800_015_000), // unique, a little more than the 8 ZEC withdrawal below
       ...Array.from({ length: 12 }, (_, i) => at(20 + i, 100_000_000)), // a crowd at 1 ZEC
       at(1, 300_000_000), // made AFTER the 3 ZEC withdrawal below
     ];
     const withdrawals = [
-      at(2, 500_000_000), // stands out (1 earlier match, within the fee band)
+      at(2, 500_000_000), // stands out (1 earlier deposit of exactly this amount)
       at(3, 100_000_000), // blends in (12)
       at(5, 300_000_000), // its only "match" is later: not matched
       at(4, 777_000_000), // no match at all
-      at(30, 100_000_000 - FEE_BAND_ZAT - 1), // outside the band; also older than 24 h
+      at(6, 800_000_000), // 15,000 zat under a deposit: not a match (the fee is already inside a withdrawal's amount)
+      at(7, 100_000_000 - 3_000), // just under the crowd: not a match, so it neither blends in nor stands out
+      at(30, 100_000_000), // older than 24 h
     ];
     const s = computeLinkStats(deposits, withdrawals, NOW);
-    expect(s.last24h).toEqual({ deposits: 7, withdrawals: 4, matched: 2, standOut: 1, blendedIn: 1, lookbackDays: HEADLINE_LOOKBACK_DAYS });
-    expect(s.deposits30d).toBe(14);
+    expect(s.last24h).toEqual({ deposits: 8, withdrawals: 6, matched: 2, standOut: 1, blendedIn: 1, lookbackDays: HEADLINE_LOOKBACK_DAYS });
+    expect(s.deposits30d).toBe(15);
   });
 
   it("gives every last-24h withdrawal its full 29-day lookback", () => {

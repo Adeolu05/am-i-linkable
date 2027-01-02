@@ -5,8 +5,8 @@ import { headline, matchWord, shortSentence } from "./verdict";
 const DAY = 86_400_000;
 const NOW = Date.UTC(2026, 11, 20, 12);
 const ev = (ageMs: number, amountZat: number, id: string) => ({ time: NOW - ageMs, amountZat, pool: "orchard" as const, txidPrefix: id });
-const result = (events: ReturnType<typeof ev>[], amount: bigint) => {
-  const r = checkWithdrawal(amount, NOW, new ShieldIndex(events));
+const result = (events: ReturnType<typeof ev>[], amount: bigint, fee: bigint | null = null) => {
+  const r = checkWithdrawal(amount, NOW, new ShieldIndex(events), fee);
   if (r.kind !== "result") throw new Error(r.kind);
   return r;
 };
@@ -41,6 +41,24 @@ describe("verdict words", () => {
     const r = result([ev(DAY, 500_000_000, "b")], 777_777_000n);
     expect(headline(r)).toBe("No recent deposit matches this amount.");
     expect(shortSentence(r)).toContain("no recent deposit to tie it to");
+  });
+
+  it("says when the match is on the amount plus a fee, and whose fee it is", () => {
+    const events = [ev(2 * 3_600_000, 300_003_000, "a"), ev(DAY, 500_000_000, "b")];
+    // No fee given: found by adding a usual fee.
+    const guessed = result(events, 300_000_000n);
+    expect(guessed.risk).toBe("high");
+    expect(shortSentence(guessed)).toContain("Only 1 recent deposit fits this amount once a usual 0.00003 ZEC fee is added, the newest 2 hours ago");
+    // Fee given: the same deposit, by the person's own fee.
+    const known = result(events, 300_000_000n, 3_000n);
+    expect(shortSentence(known)).toContain("once your 0.00003 ZEC fee is added");
+    // A different fee given: that total matches nothing, and no usual fee is tried.
+    const other = result(events, 300_000_000n, 4_000n);
+    expect(headline(other)).toBe("No recent deposit matches this amount.");
+    expect(shortSentence(other)).toBe("Nothing deposited in the last 30 days has this amount plus your fee, so there is no recent deposit to tie it to.");
+    // Fee of zero: the amount is the total.
+    expect(shortSentence(result(events, 300_000_000n, 0n))).toBe("Nothing deposited in the last 30 days has this amount, so there is no recent deposit to tie it to.");
+    expect(shortSentence(result(events, 777_000_000n))).toBe("Nothing deposited in the last 30 days has this amount, or this amount plus a usual fee, so there is no recent deposit to tie it to.");
   });
 
   it("counts read naturally", () => {

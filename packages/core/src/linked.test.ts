@@ -96,8 +96,10 @@ describe("computeLinkInfo", () => {
 
   it("counts earlier matching deposits for a withdrawal, and later matching withdrawals for a deposit", () => {
     const events = [
-      ev(1, 10, 500_015_000, "shield"), // unique deposit
+      ev(1, 10, 500_000_000, "shield"), // unique deposit
       ev(2, 4, 500_000_000, "unshield"), // matches only deposit 1
+      ev(3, 12, 800_015_000, "shield"), // a little more than withdrawal 4: not a match
+      ev(4, 3, 800_000_000, "unshield"),
       ...Array.from({ length: 12 }, (_, i) => ev(10 + i, 50 + i, 100_000_000, "shield")), // crowd
       ev(30, 5, 100_000_000, "unshield"), // blends into 12
       ev(31, 2, 600_000_000, "unshield"), // no match
@@ -108,6 +110,9 @@ describe("computeLinkInfo", () => {
     expect(info.get(30)).toMatchObject({ matches: 12 });
     expect(info.get(10)).toMatchObject({ matches: 1, crowd: 12 });
     expect(info.get(31)).toMatchObject({ matches: 0, gapMs: null });
+    // Amounts are pool-side: the fee is already inside the withdrawal's, so only equal amounts match.
+    expect(info.get(4)).toMatchObject({ matches: 0, gapMs: null });
+    expect(info.get(3)).toMatchObject({ matches: 0, crowd: null });
   });
 
   it("ignores deposits made after a withdrawal", () => {
@@ -180,6 +185,19 @@ describe("explanations", () => {
     expect(explainEvent({ ...base, direction: "shield", matches: 0, crowd: null, gapMinutes: null }).risk).toBe("low");
     expect(explainEvent({ ...base, direction: "shield", matches: 3, crowd: 1, gapMinutes: 120 }).risk).toBe("high");
     expect(explainEvent({ ...base, direction: "unshield", matches: 2, crowd: null, gapMinutes: 60, lookDays: 4 }).detail).toMatch(/only compare it with the 4 days/);
+  });
+
+  it("words a withdrawal with no match by the rule its numbers were counted under", () => {
+    const none = { ...base, direction: "unshield" as const, matches: 0, crowd: null, gapMinutes: null };
+    // Files from before January 2027 carry no rule: their numbers also counted deposits up to a fee band above.
+    expect(explainEvent(none).detail).toContain("had this amount or this amount plus a typical fee");
+    expect(explainEvent(none, "exact").detail).toContain("had exactly this amount");
+    expect(explainEvent(none, "exact").detail).not.toContain("typical fee");
+    // The level never depends on the wording.
+    expect(explainEvent(none, "exact").risk).toBe(explainEvent(none).risk);
+    const deposit = { ...base, direction: "shield" as const, matches: 0, crowd: null, gapMinutes: null };
+    expect(explainEvent(deposit, "exact").detail).toContain("A future withdrawal of the same amount could still match it.");
+    expect(explainEvent(deposit).detail).toContain("A future withdrawal of a similar amount could still match it.");
   });
 
   it("never says a handful of matches blends in, however old", () => {

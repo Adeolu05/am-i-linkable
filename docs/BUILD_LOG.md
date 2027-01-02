@@ -790,3 +790,50 @@ ZIP 316 Revision 2 added two kinds of unified address: `zu1` (shielded only) and
 Zcash address". Now `zu1` gets the shielded answer, and `tu1` says payments to
 its transparent part are public and asks for the t1 address instead. The testnet
 forms are recognised as testnet.
+
+## 2027-01-02: Only exact amounts match
+
+The fee was counted twice. Every amount in the data is what crossed a pool's
+turnstile, so a withdrawal's amount already includes its fee, and someone who
+deposits X and withdraws all of it takes exactly X out of the pool. The first
+rule counted every deposit up to 100,000 zat above the withdrawal as a match,
+as if the fee still had to be added. That made crowds out of deposits an
+observer can rule out. skazistp-cpu found the problem and proposed checking
+against the usual fees instead of a band, in ZecHub's version of the check
+(ZecHub/zechub-wiki#1623).
+
+What the data of 1 January 2027 says (docs/MATCHING.md has the full numbers):
+
+- A deposit of exactly the withdrawal's amount is more than four times as
+  common as any other difference within 100,000 zat, and deposits a little
+  smaller than the withdrawal, which no fee explains, are as common as ones a
+  little larger.
+- Of 1,127 withdrawals in 24 hours, the band called 685 blended in. 117 of
+  those had only one or two exact matches, and 427 had none. 249 others were
+  shown with a small crowd and had no exact match at all.
+- Six mainnet withdrawals were read from a block explorer and compared with
+  what the site holds for them: all six are stored as arrived plus fee.
+
+What changed:
+
+- **Home page numbers and "Have I been linked?"**: a match is an earlier
+  deposit of exactly the withdrawal's amount. The stats file now says
+  `"rule": "exact"`, and both pages word their notes by that field, so numbers
+  counted the old way are never described as exact while the collector
+  catches up.
+- **"Before you move"**: a planned amount is what should arrive more often than
+  what leaves the pool, so there is a new optional field for the fee the
+  wallet shows. With it the check compares one exact total. Without it, the
+  amount is read as typed and with each usual fee added (3,000, 4,000 and
+  15,000 zat: 82% of 442 sampled withdrawals), and the riskiest reading
+  decides. The result names that reading and lists all of them.
+- Suggested amounts are safe in every reading, and each one is low risk when
+  checked. Deposits of slightly different amounts are no longer offered as one
+  crowd to aim for.
+- The crowd chart and the pool picture light only exact matches. Deposits that
+  are merely close are drawn as nearby.
+
+Not covered, and said so in docs/MATCHING.md: a deposit followed by shielded
+transfers that pay their fees out of the same funds, then withdrawn in full,
+leaves the pool as a little less than it entered. Those pairs could not be
+told from coincidence in the data.

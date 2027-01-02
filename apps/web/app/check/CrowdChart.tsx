@@ -1,21 +1,21 @@
 // The crowd around an amount, as a dot plot: every deposit of the last 30 days
 // near the amount, by time (left to right, 30 days ago to now) and by amount
-// (bottom to top). Deposits in the match zone (the amount up to the amount
-// plus a typical fee) are drawn in the risk colour; nearby deposits that do
-// not match are grey; the amount itself is a line in the text colour, so it
-// never blends with a risk colour.
+// (bottom to top). Deposits of exactly a compared amount (the amount, or the
+// amount plus a usual fee) are drawn in the risk colour; every other deposit
+// nearby is grey, also one that lies between two compared amounts; the amount
+// itself is a line in the text colour, so it never blends with a risk colour.
 //
-// The match zone is only 0.001 ZEC tall, far thinner than one pixel at most
-// amounts, so the vertical scale is piecewise: the zone gets a fixed band of
-// the plot's height, and amounts below and above it share the rest. The note
-// under the chart says so.
+// The compared amounts span only 0.00015 ZEC, far less than one pixel at most
+// amounts, so the vertical scale is piecewise: that span (the match zone)
+// gets a fixed band of the plot's height, and amounts below and above it
+// share the rest. The note under the chart says so.
 //
 // The drawing is sized to its box in real pixels, so the labels stay readable
 // on a phone instead of being scaled down with the whole picture.
 
 "use client";
 
-import { FEE_BAND_ZAT, formatZec, type Crowd, type Risk } from "@ail/core";
+import { formatZec, MATCH_SPAN_ZAT, type Crowd, type Risk } from "@ail/core";
 import { useEffect, useRef, useState } from "react";
 
 const PAD = { top: 14, right: 12, bottom: 30, left: 12 };
@@ -45,7 +45,7 @@ export function CrowdChart({ crowd, amountZat, risk }: { crowd: Crowd; amountZat
   const plotW = W - PAD.left - PAD.right;
   const plotH = H - PAD.top - PAD.bottom;
   const bandLo = amountZat;
-  const bandHi = amountZat + FEE_BAND_ZAT;
+  const bandHi = amountZat + MATCH_SPAN_ZAT;
   // Pixel rows (from the top): above the zone, the zone, below the zone.
   const restH = plotH - BAND;
   const aboveSpan = Math.max(1, crowd.hi - bandHi);
@@ -72,7 +72,7 @@ export function CrowdChart({ crowd, amountZat, risk }: { crowd: Crowd; amountZat
         viewBox={`0 0 ${W} ${H}`}
         className="block h-auto w-full"
         role="img"
-        aria-label={`Deposits near ${formatZec(amountZat)} ZEC over the last 30 days: ${crowd.inBand} in the match zone, ${crowd.nearby} nearby that do not match.`}
+        aria-label={`Deposits near ${formatZec(amountZat)} ZEC over the last 30 days: ${crowd.inBand} of exactly this amount or this amount plus a usual fee, ${crowd.nearby} nearby that do not match.`}
       >
         {/* the match zone */}
         <rect x={PAD.left} y={zoneTop} width={plotW} height={BAND} fill={color} opacity={0.1} />
@@ -135,7 +135,7 @@ export function CrowdChart({ crowd, amountZat, risk }: { crowd: Crowd; amountZat
           </svg>
           Your amount
         </span>
-        <span>The match zone is drawn taller than its 0.001 ZEC so it can be seen.</span>
+        <span>The shaded zone (your amount up to {formatZec(MATCH_SPAN_ZAT)} ZEC more, the largest usual fee) is drawn taller than it is so it can be seen.</span>
       </figcaption>
     </figure>
   );

@@ -8,7 +8,7 @@
 // the ids are the last part of the download, and the picture is drawn before
 // they arrive.)
 
-import { FEE_BAND_ZAT, WINDOW_DAYS, type ShieldIndex } from "@ail/core";
+import { WINDOW_DAYS, type ShieldIndex } from "@ail/core";
 
 const DAY = 86_400_000;
 
@@ -34,8 +34,9 @@ export function scatter(id: string): number {
 
 /**
  * Positions in [0, 1] x [0, 1]. `amountZat` null draws the pool with nothing
- * matched. Matches use the same band as the check itself: the amount up to
- * the amount plus a typical fee.
+ * matched. Matches are the deposits of exactly `amountZat`: pass the pool-side
+ * amount that decided the check (its `poolAmountZat`), so the dots lit here
+ * are the ones the result counts.
  */
 export function poolLayout(
   index: ShieldIndex,
@@ -61,7 +62,7 @@ export function poolLayout(
 
   if (amountZat === null) return { idle, hits: [], matches: 0 };
   const hitsAll = inWindow
-    .filter((e) => e.amountZat >= amountZat && e.amountZat - amountZat <= FEE_BAND_ZAT)
+    .filter((e) => e.amountZat === amountZat)
     .sort((a, b) => b.time - a.time);
   return { idle, hits: hitsAll.slice(0, maxHits).map(at), matches: hitsAll.length };
 }

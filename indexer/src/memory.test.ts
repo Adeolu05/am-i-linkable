@@ -30,7 +30,9 @@ class Chain implements BlockSource {
   }
   put(h: number, v: string) {
     const time = this.time(h);
-    const amount = BigInt(((h * 7) % 13) + 1) * 10_000_000n; // repeats, so stats see crowds
+    // Repeats, so stats see crowds. The withdrawal takes out of its pool exactly what an earlier
+    // deposit put into one (its fee is inside that amount), which is the only kind of match there is.
+    const amount = BigInt(((h * 7) % 13) + 1) * 10_000_000n;
     const tx = (k: string) => `${v}${k}${String(h).padStart(8, "0")}`.padEnd(64, "0");
     this.blocks.set(h, {
       height: h,
@@ -39,7 +41,7 @@ class Chain implements BlockSource {
       source: "api",
       txs: [
         { txid: tx("s"), blockHeight: h, time, effects: [{ address: T1, effectZat: -(amount + 15_000n) }, { address: "ironwood-pool", effectZat: amount }, { address: "the-void", effectZat: 15_000n }] },
-        { txid: tx("u"), blockHeight: h, time, effects: [{ address: "sapling-pool", effectZat: -(amount - 15_000n) }, { address: T2, effectZat: amount - 30_000n }, { address: "the-void", effectZat: 15_000n }] },
+        { txid: tx("u"), blockHeight: h, time, effects: [{ address: "sapling-pool", effectZat: -amount }, { address: T2, effectZat: amount - 15_000n }, { address: "the-void", effectZat: 15_000n }] },
         { txid: tx("d"), blockHeight: h, time, effects: [{ address: "ironwood-pool", effectZat: -35_000n }, { address: T2, effectZat: 20_000n }, { address: "the-void", effectZat: 15_000n }] },
       ],
     });

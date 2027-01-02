@@ -12,7 +12,7 @@ export const metadata: Metadata = pageMeta({
 const how = [
   ["Same file for everyone", "Opening this page downloads every deposit into the shielded pools from the last 30 days. Everyone gets identical bytes, so the download says nothing about you."],
   ["Checked on your device", "Pressing Check compares your amount with those deposits in this page. Nothing is sent; the privacy receipt shows it."],
-  ["Why amounts matter", "A withdrawal is easiest to link when only one or two recent deposits have the same amount, or the same plus a typical fee. Many matches means you blend in."],
+  ["Why amounts matter", "What leaves the pool, fee included, is public. A withdrawal is easiest to link when only one or two recent deposits are exactly that amount. Many exact matches means you blend in."],
   ["A risk signal, not proof", "Someone with more information, such as exchange records, may know more. A low result does not guarantee privacy."],
 ];
 

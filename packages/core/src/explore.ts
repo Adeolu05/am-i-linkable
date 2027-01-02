@@ -2,30 +2,31 @@
 // Pure: they read the already-downloaded deposits and send nothing anywhere.
 
 import { isDust } from "./dust";
-import { checkWithdrawal, COMMON_SET_SIZE, FEE_BAND_ZAT, riskFor, ShieldIndex, WINDOW_DAYS } from "./match";
+import { checkWithdrawal, COMMON_SET_SIZE, decidingView, MATCH_SPAN_ZAT, poolSideAmounts, ShieldIndex, viewsFor, WINDOW_DAYS } from "./match";
 
 const DAY = 86_400_000;
-const TYPICAL_FEE_ZAT = 15_000;
+/** Amounts plotted on each side of the match zone, at least. */
+const CHART_MARGIN_ZAT = 300_000;
 
 function pick<T>(items: T[], random: () => number): T | null {
   return items.length === 0 ? null : items[Math.min(items.length - 1, Math.floor(random() * items.length))]!;
 }
 
 /**
- * A withdrawal amount that would be high risk right now: a recent deposit with a
- * unique amount, minus a typical fee (what its owner might withdraw).
+ * A withdrawal amount that would be high risk right now: the amount of a recent
+ * deposit that at most one other deposit shares (what its owner would take out
+ * of the pool by withdrawing all of it).
  */
 export function pickRiskyExample(index: ShieldIndex, now: number, random: () => number = Math.random): number | null {
   const recent = index.events.filter((e) => e.time <= now && now - e.time <= 2 * DAY).sort((a, b) => b.time - a.time);
   const found: number[] = [];
   for (const e of recent) {
-    const p = e.amountZat - TYPICAL_FEE_ZAT;
+    const p = e.amountZat;
     if (isDust(BigInt(p)) || p < 1_000_000) continue; // skip tiny amounts
-    // This deposit itself matches p and is under two days old, so the result
-    // is high risk exactly when the crowd is one or two (riskFor). Counting is
-    // a binary search. Running the full check on every recent deposit instead
-    // froze slower phones for over half a second when the data arrived.
-    if (riskFor(index.anonymitySet(p), now - e.time) === "high") found.push(p);
+    // Only the views are needed, and each is a map lookup. Running the full
+    // check (with its suggestions) on every recent deposit instead froze
+    // slower phones for over half a second when the data arrived.
+    if (decidingView(viewsFor(index, p, now)).risk === "high") found.push(p);
     if (found.length >= 5) break;
   }
   return pick(found, random);
@@ -53,7 +54,7 @@ export function pickCommonExample(index: ShieldIndex, now: number, random: () =>
 export interface CrowdPoint {
   time: number;
   amountZat: number;
-  /** Inside the matching zone [amount, amount + fee band]. */
+  /** Exactly one of the amounts the check compares: the amount, or the amount plus a usual fee. */
   inBand: boolean;
 }
 
@@ -63,26 +64,27 @@ export interface Crowd {
   hi: number;
   from: number;
   to: number;
-  /** Deposits in the matching zone. */
+  /** Deposits of exactly one of the compared amounts. */
   inBand: number;
-  /** Deposits in the plotted range but outside the matching zone. */
+  /** Deposits in the plotted range that match none of them. */
   nearby: number;
-  /** Points to draw: every in-band deposit plus, at most, `maxNearby` others (evenly sampled). */
+  /** Points to draw: every matching deposit plus, at most, `maxNearby` others (evenly sampled). */
   points: CrowdPoint[];
 }
 
 /** Deposits around `p` over the last 30 days, for the crowd plot. */
 export function crowdAround(index: ShieldIndex, p: number, now: number, maxNearby = 600): Crowd {
   // Whole zatoshis: the bounds are shown as ZEC amounts, and a fraction cannot be.
-  const span = Math.round(Math.max(p * 0.05, 3 * FEE_BAND_ZAT));
+  const span = Math.round(Math.max(p * 0.05, CHART_MARGIN_ZAT));
   const lo = Math.max(0, p - span);
-  const hi = p + FEE_BAND_ZAT + span;
+  const hi = p + MATCH_SPAN_ZAT + span;
+  const compared = new Set(poolSideAmounts(p));
   const from = now - WINDOW_DAYS * DAY;
   const inBand: CrowdPoint[] = [];
   const nearby: CrowdPoint[] = [];
   for (const e of index.events) {
     if (e.time < from || e.time > now || e.amountZat < lo || e.amountZat > hi) continue;
-    const band = e.amountZat >= p && e.amountZat - p <= FEE_BAND_ZAT;
+    const band = compared.has(e.amountZat);
     (band ? inBand : nearby).push({ time: e.time, amountZat: e.amountZat, inBand: band });
   }
   const step = nearby.length > maxNearby ? nearby.length / maxNearby : 1;

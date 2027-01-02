@@ -6,20 +6,21 @@
 // the two examples arrive as /check#risky or /check#common.
 
 import {
-  FEE_BAND_ZAT,
   checkWithdrawal,
   crowdAround,
   describeAge,
   formatZec,
+  parseFeeToZat,
   parseZecToZat,
   pickCommonExample,
   pickRiskyExample,
-  riskFor,
+  riskAfter,
   COMMON_SET_SIZE,
   type CheckResult,
+  type PoolSideView,
   type ShieldIndex,
 } from "@ail/core";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Prompt } from "@/components/Prompt";
 import { PoolCanvas } from "@/components/PoolCanvas";
 import { clearHash, readAmountHash, takeHandedAmount, type HashIntent } from "@/lib/amountHash";
@@ -44,6 +45,12 @@ export function CheckClient() {
   const entries = useRequestLog();
   const [input, setInput] = useState("");
   const [error, setError] = useState<string | null>(null);
+  // The optional fee. Like the amount, it is only ever used on this device.
+  const [feeInput, setFeeInput] = useState("");
+  const [feeError, setFeeError] = useState<string | null>(null);
+  const feeId = useId();
+  const feeHintId = useId();
+  const feeErrorId = useId();
   const [shown, setShown] = useState<Shown | null>(null);
   const [checksRun, setChecksRun] = useState(0);
   const [lastAmount, setLastAmount] = useState<string | undefined>(undefined);
@@ -60,20 +67,22 @@ export function CheckClient() {
   const paused = ready ? pausedNotice(ready.generatedAt, newestDeposit !== null && Number.isFinite(newestDeposit) ? newestDeposit : null) : null;
   const since = startedSince(entries, baseline);
 
-  const run = (raw: string, note: string | null = null) => {
+  const run = (raw: string, note: string | null = null, feeRaw: string = feeInput) => {
     const parsed = parseZecToZat(raw);
-    if (!parsed.ok) {
-      setError(parsed.error);
+    const fee = parseFeeToZat(feeRaw);
+    setError(parsed.ok ? null : parsed.error);
+    setFeeError(fee.ok ? null : fee.error);
+    if (!parsed.ok || !fee.ok) {
       setShown(null);
       return;
     }
     if (!ready) return;
-    setError(null);
     setInput(raw);
+    setFeeInput(feeRaw);
     setExampleNote(note);
     const now = Date.now();
     const amount = formatZec(parsed.zat);
-    setShown({ result: checkWithdrawal(parsed.zat, now, ready.index), amount, at: now, key: now });
+    setShown({ result: checkWithdrawal(parsed.zat, now, ready.index, fee.zat), amount, at: now, key: now });
     setChecksRun((n) => n + 1);
     setLastAmount(amount);
     setBaseline(requestMark());
@@ -91,11 +100,13 @@ export function CheckClient() {
       setExampleNote(kind === "risky" ? "No unique recent deposit to use as an example right now." : "No common amount found right now.");
       return;
     }
+    // An example is an amount as it left or entered the pool, so it runs without a fee on top.
     run(
       plain(zat),
       kind === "risky"
-        ? "Example: a deposit from the last two days with a unique amount, minus a typical fee. Picked on your device."
+        ? "Example: the amount of a deposit from the last two days that almost no other deposit shares. Picked on your device."
         : "Example: one of the most common deposit amounts this month. Picked on your device.",
+      "",
     );
   };
 
@@ -130,7 +141,39 @@ export function CheckClient() {
     <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start min-[1400px]:grid-cols-[minmax(0,1fr)_25rem] min-[1400px]:gap-12">
       <div className="min-w-0 space-y-8">
         <div className="space-y-3">
-          <Prompt label="Amount you plan to withdraw" placeholder="2.5" unit="ZEC" value={input} onChange={setInput} onSubmit={() => run(input)} error={error} disabled={!ready} />
+          <Prompt label="Amount you plan to withdraw" placeholder="2.5" unit="ZEC" value={input} onChange={setInput} onSubmit={() => run(input)} error={error} disabled={!ready}>
+            <div className="mt-5 max-w-[600px]">
+              <label htmlFor={feeId} className="mb-2 block text-[15px] font-semibold">
+                Fee your wallet shows <span className="font-normal text-ink-muted">(optional)</span>
+              </label>
+              <div className="flex w-full max-w-[17rem] items-center gap-2 rounded-[4px] border border-line-strong bg-sheet px-3.5 focus-within:border-ink focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent">
+                <input
+                  id={feeId}
+                  inputMode="decimal"
+                  autoComplete="off"
+                  autoCapitalize="off"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  placeholder="0.00003"
+                  value={feeInput}
+                  onChange={(e) => setFeeInput(e.target.value)}
+                  aria-invalid={feeError ? true : undefined}
+                  aria-describedby={feeError ? `${feeErrorId} ${feeHintId}` : feeHintId}
+                  className="min-w-0 flex-1 bg-transparent py-2 text-ink outline-none placeholder:text-ink-muted focus-visible:outline-none"
+                />
+                <span className="text-[15px] font-medium text-ink-muted">ZEC</span>
+              </div>
+              {feeError && (
+                <p id={feeErrorId} className="mt-2 text-sm text-risk-high">
+                  {feeError}
+                </p>
+              )}
+              <p id={feeHintId} className="mt-2 text-sm leading-relaxed text-ink-muted">
+                The chain shows what leaves the pool: the amount plus the fee. With the fee, the check is exact. Without it, the amount is checked as typed and with each usual fee
+                added. Enter 0 if the amount already includes the fee.
+              </p>
+            </div>
+          </Prompt>
           <p className="text-sm text-ink-muted">
             Or try{" "}
             <button type="button" onClick={() => tryExample("risky")} disabled={!ready} className="lnk text-ink disabled:opacity-40">
@@ -176,7 +219,7 @@ export function CheckClient() {
               loaded={ready.index.size}
               note={exampleNote}
               since={since}
-              onTry={(z) => run(plain(z))}
+              onTry={(z, fee) => run(plain(z), null, fee ?? feeInput)}
             />
           )}
         </div>
@@ -210,11 +253,12 @@ function Result({
   loaded: number;
   note: string | null;
   since: number | null;
-  onTry: (zat: number) => void;
+  /** Checks another amount; `fee` replaces the fee field's text (left out: the field stays as it is). */
+  onTry: (zat: number, fee?: string) => void;
 }) {
   const { result, amount } = shown;
   const strip = useMemo(
-    () => (result.kind === "result" ? poolLayout(index, shown.at, result.amountZat, { maxIdle: 260, maxHits: 80 }) : null),
+    () => (result.kind === "result" ? poolLayout(index, shown.at, result.poolAmountZat, { maxIdle: 260, maxHits: 80 }) : null),
     [index, shown.at, result],
   );
 
@@ -227,12 +271,16 @@ function Result({
   }
 
   const tone = RISK_TONE[result.risk];
-  const newestAge = result.matches[0]?.ageMs ?? null;
+  const newestAge = result.newestAgeMs;
   const crowd = crowdAround(index, result.amountZat, shown.at);
   const { wait, commonAmounts, split } = result.suggestions;
   const firstBetter = wait?.find((w) => w.risk !== result.risk);
   const best = commonAmounts?.[0];
   const n = result.anonymitySet;
+  // A suggestion is a total to take out of the pool. With the fee known it is shown as the amount to enter;
+  // without it, as the total itself, and trying it checks that total exactly (a fee of 0).
+  const asTotal = !result.feeKnown;
+  const tryCommon = (c: { amountZat: number }) => onTry(c.amountZat, asTotal ? "0" : undefined);
 
   return (
     <div className="space-y-12">
@@ -268,7 +316,7 @@ function Result({
               risk={result.risk}
               height={120}
               dotScale={0.85}
-              label={`Deposits from the last 30 days; ${n.toLocaleString("en-US")} match ${amount} ZEC and are joined to you by a thread.`}
+              label={`Deposits from the last 30 days; ${n.toLocaleString("en-US")} match ${formatZec(result.poolAmountZat)} ZEC and are joined to you by a thread.`}
             />
           </div>
         )}
@@ -290,7 +338,7 @@ function Result({
           <h2 className="text-lg font-semibold">Nothing to change.</h2>
           <p className="mt-1 text-ink">
             {n > 0
-              ? `${n.toLocaleString("en-US")} recent deposits share this amount, so yours does not stand out.`
+              ? `${n.toLocaleString("en-US")} recent deposits are exactly ${formatZec(result.poolAmountZat)} ZEC, so yours does not stand out.`
               : "There is no recent deposit this withdrawal could easily be tied to."}{" "}
             Withdrawing it on its own, to an address you haven&rsquo;t used, keeps it that way.
           </p>
@@ -305,12 +353,16 @@ function Result({
             {best && (
               <article className="flex flex-col gap-2 rounded-[var(--radius-sheet)] border-[1.5px] border-risk-low bg-sheet p-6">
                 <p className="text-[13px] font-bold text-risk-low">Best option</p>
-                <h3 className="text-[19px] font-semibold">Withdraw {formatZec(best.amountZat)} ZEC instead</h3>
+                <h3 className="text-[19px] font-semibold">
+                  {asTotal ? `Take exactly ${formatZec(best.poolAmountZat)} ZEC out of the pool` : `Withdraw ${formatZec(best.amountZat)} ZEC instead`}
+                </h3>
                 <p className="flex-1 leading-relaxed text-ink-muted">
-                  {best.anonymitySet.toLocaleString("en-US")} recent deposits match it, so yours hides in the crowd. Leave the rest shielded.
+                  {asTotal
+                    ? `${best.anonymitySet.toLocaleString("en-US")} recent deposits are exactly this amount, so yours hides in the crowd. Pick the amount so that it and the fee add up to it, and leave the rest shielded.`
+                    : `${result.feeZat > 0 ? `With your fee, ${formatZec(best.poolAmountZat)} ZEC leaves the pool. ` : ""}${best.anonymitySet.toLocaleString("en-US")} recent deposits are exactly that, so yours hides in the crowd. Leave the rest shielded.`}
                 </p>
-                <button type="button" className="btn btn-fill btn-sm mt-2 self-start" onClick={() => onTry(best.amountZat)}>
-                  Check {formatZec(best.amountZat)} ZEC
+                <button type="button" className="btn btn-fill btn-sm mt-2 self-start" onClick={() => tryCommon(best)}>
+                  {asTotal ? `Check ${formatZec(best.poolAmountZat)} ZEC as the total` : `Check ${formatZec(best.amountZat)} ZEC`}
                 </button>
               </article>
             )}
@@ -330,21 +382,24 @@ function Result({
                 <p className="text-[13px] font-bold text-ink-muted">More steps</p>
                 <h3 className="text-[19px] font-semibold">Split it up</h3>
                 <p className="flex-1 leading-relaxed text-ink-muted">
-                  Send {split.map((p) => `${formatZec(p.amountZat)} ZEC`).join(" and ")} hours or days apart, to different addresses, so no part matches the deposit.
+                  {asTotal
+                    ? `Send parts that take ${split.map((p) => `${formatZec(p.poolAmountZat)} ZEC`).join(" and ")} out of the pool, fee included,`
+                    : `Send ${split.map((p) => `${formatZec(p.amountZat)} ZEC`).join(" and ")}${result.feeZat > 0 ? ", each with your fee on top," : ""}`}{" "}
+                  hours or days apart, to different addresses, so no part matches the deposit.
                 </p>
               </article>
             )}
             {!best && !firstBetter && !split && (
-              <p className="text-ink-muted md:col-span-3">No simple alternative was found in the data. Waiting and choosing a rounder amount usually help.</p>
+              <p className="text-ink-muted md:col-span-3">No simple alternative was found in the data. Waiting helps, and so does an amount that many recent deposits share exactly.</p>
             )}
           </div>
           {commonAmounts && commonAmounts.length > 1 && (
             <p className="mt-4 text-sm text-ink-muted">
-              Other common amounts nearby:{" "}
+              {asTotal ? "Other totals that many deposits share:" : "Other common amounts nearby:"}{" "}
               {commonAmounts.slice(1).map((c, i) => (
                 <span key={c.amountZat}>
                   {i > 0 && ", "}
-                  <button type="button" className="lnk text-ink" onClick={() => onTry(c.amountZat)}>
+                  <button type="button" className="lnk text-ink" onClick={() => tryCommon(c)}>
                     {formatZec(c.amountZat)} ZEC
                   </button>{" "}
                   ({c.anonymitySet.toLocaleString("en-US")} deposits)
@@ -356,7 +411,7 @@ function Result({
         </section>
       )}
 
-      {result.risk !== "low" && <WaitTable anonymitySet={n} newestAgeMs={newestAge} />}
+      {result.risk !== "low" && <WaitTable views={result.views} />}
 
       <details className="group rounded-[var(--radius-sheet)] border border-line bg-sheet px-5 sm:px-7">
         <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-5 font-semibold [&::-webkit-details-marker]:hidden">
@@ -368,12 +423,46 @@ function Result({
           <div>
             <h3 className="text-[15px] font-semibold">The crowd around your amount</h3>
             <p className="mt-1 text-sm text-ink-muted">
-              {loaded.toLocaleString("en-US")} deposits from the last 30 days, the same file for everyone. Match zone: {amount} to {formatZec(result.amountZat + FEE_BAND_ZAT)} ZEC.
+              {loaded.toLocaleString("en-US")} deposits from the last 30 days, the same file for everyone. Only a deposit of exactly a compared amount counts as a match.
             </p>
             <div className="mt-4">
               <CrowdChart crowd={crowd} amountZat={result.amountZat} risk={result.risk} />
             </div>
             <p className="mt-4 leading-relaxed">{crowdSummary(crowd, amount)}</p>
+          </div>
+          <div>
+            <h3 className="text-[15px] font-semibold">What was compared</h3>
+            <p className="mt-1 max-w-[72ch] text-sm leading-relaxed text-ink-muted">
+              {result.feeKnown
+                ? "The chain shows what leaves the pool: your amount plus the fee you entered. That total is compared with every deposit."
+                : "The chain shows what leaves the pool: your amount plus the fee. No fee was entered, so your amount is compared as typed, in case it already includes the fee, and with each usual fee added. The result above is the riskiest row. Enter the fee your wallet shows to check one exact total."}
+            </p>
+            {/* Focusable, so a keyboard can scroll it sideways when it is wider than the screen. */}
+            <div className="mt-3 overflow-x-auto" tabIndex={0} role="region" aria-label="Compared amounts table">
+              <table className="w-full border-y border-line text-left text-sm sm:text-[15px]">
+                <thead className="text-sm text-ink-muted">
+                  <tr className="border-b border-line">
+                    <th scope="col" className="py-2.5 pr-4 font-medium">Leaves the pool</th>
+                    <th scope="col" className="py-2.5 pr-4 font-medium">Fee added</th>
+                    <th scope="col" className="py-2.5 pr-4 font-medium">Deposits of exactly that</th>
+                    <th scope="col" className="py-2.5 font-medium">Risk</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {result.views.map((v) => (
+                    <tr key={v.feeZat}>
+                      <td className="py-2.5 pr-4 tabular-nums">{formatZec(v.poolAmountZat)} ZEC</td>
+                      <td className="py-2.5 pr-4 tabular-nums text-ink-muted">{v.feeZat === 0 ? "None, as typed" : `${formatZec(v.feeZat)} ZEC${result.feeKnown ? "" : ", a usual fee"}`}</td>
+                      <td className="py-2.5 pr-4 tabular-nums">
+                        {v.count.toLocaleString("en-US")}
+                        {v.newestAgeMs !== null && <span className="text-ink-muted">, newest {describeAge(v.newestAgeMs)} ago</span>}
+                      </td>
+                      <td className={`py-2.5 font-semibold ${RISK_TONE[v.risk].text}`}>{v.count === 0 ? "No match" : RISK_LABEL[v.risk].replace(" risk", "")}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
           {result.matches.length > 0 && (
             <div>
@@ -401,7 +490,7 @@ function Result({
                         </td>
                         <td className="py-2.5 pr-4 tabular-nums">
                           {formatZec(m.amountZat)}
-                          {m.kind === "near" && <span className="block text-[13px] text-ink-muted sm:ml-1 sm:inline">(+{formatZec(m.differenceZat)})</span>}
+                          {m.kind === "near" && <span className="block text-[13px] text-ink-muted sm:ml-1 sm:inline">(your amount + {formatZec(m.differenceZat)} fee)</span>}
                         </td>
                         <td className="py-2.5 pr-4">{POOL[m.pool] ?? m.pool}</td>
                         <td className="break-all py-2.5 font-mono text-[12px] text-ink-muted sm:text-[13px]">{m.txidPrefix}…</td>
@@ -423,12 +512,12 @@ function Result({
   );
 }
 
-/** Risk now and after 1, 3 and 7 days, from the same rule as the main result (riskFor). */
-function WaitTable({ anonymitySet, newestAgeMs }: { anonymitySet: number; newestAgeMs: number | null }) {
+/** Risk now and after 1, 3 and 7 days, from the same rule as the main result (the worst of the views). */
+function WaitTable({ views }: { views: PoolSideView[] }) {
   const DAY = 86_400_000;
   const steps = [0, 1, 3, 7].map((d) => ({
     label: d === 0 ? "Now" : `In ${d} day${d === 1 ? "" : "s"}`,
-    risk: riskFor(anonymitySet, newestAgeMs === null ? null : newestAgeMs + d * DAY),
+    risk: riskAfter(views, d * DAY),
   }));
   return (
     <section aria-labelledby="wait-title">

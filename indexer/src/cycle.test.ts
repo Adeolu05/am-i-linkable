@@ -368,8 +368,10 @@ describe("shields snapshot", () => {
     expect(statsRow.etag).toBe(etagFor(gunzipSync(statsRow.bodyGzip)));
     expect(statsRow.jsonBytes).toBeLessThan(1000);
     // Aggregates only: no lists, no txids, no addresses; every value is a count
-    // or setting, apart from the two times: the rebuild and the newest deposit
-    // (public already, as the last time in the deposits file).
+    // or setting, apart from the matching rule's name and the two times: the
+    // rebuild and the newest deposit (public already, as the last time in the
+    // deposits file).
+    expect(stats.rule).toBe("exact");
     const leaves: [string, unknown][] = [];
     const walk = (v: unknown, at: string): void => {
       expect(Array.isArray(v), `${at} is a list`).toBe(false);
@@ -377,7 +379,7 @@ describe("shields snapshot", () => {
       else leaves.push([at, v]);
     };
     walk(stats, "stats");
-    for (const [at, v] of leaves) expect(typeof v === "number" || (["stats.generatedAt", "stats.newestDepositAt"].includes(at) && typeof v === "string"), at).toBe(true);
+    for (const [at, v] of leaves) expect(typeof v === "number" || (at === "stats.rule" && v === "exact") || (["stats.generatedAt", "stats.newestDepositAt"].includes(at) && typeof v === "string"), at).toBe(true);
     expect(gunzipSync(statsRow.bodyGzip).toString()).not.toMatch(/cccccccccccc|t[13][1-9A-HJ-NP-Za-km-z]{33}/);
     expect(payload.rows).toEqual([[0, 250_000_000, 1, "cccccccccccc"]]);
     const json = gunzipSync(row.bodyGzip);
