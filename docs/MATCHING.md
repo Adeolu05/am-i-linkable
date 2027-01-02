@@ -69,7 +69,7 @@ can act on. Giving F removes the guessing: one reading, one exact answer.
 
 ### The usual fees
 
-From every 15th block over the 15 days to 1 January 2027 (blocks 3,722,335 to
+From every 15th block over the 5 days to 1 January 2027 (blocks 3,722,335 to
 3,739,600; 1,151 blocks read, one failed to load), the fee on the 442 non-dust
 withdrawals was:
 
