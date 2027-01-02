@@ -63,7 +63,8 @@ export function LivePool() {
     [index, parsed, now],
   );
   const res = result?.kind === "result" ? result : null;
-  const zat = res ? res.amountZat : null;
+  // The dots lit are the deposits the result counts: those of the deciding pool-side amount.
+  const zat = res ? res.poolAmountZat : null;
   const layout = useMemo(
     () => (index ? poolLayout(index, now, zat, { maxIdle: narrow ? 260 : 700, maxHits: narrow ? 60 : 120 }) : null),
     [index, now, zat, narrow],
@@ -85,7 +86,7 @@ export function LivePool() {
   const label = !layout
     ? "The pool of recent deposits is loading."
     : res
-      ? `${ready!.index.size.toLocaleString("en-US")} recent deposits as dots. ${res.anonymitySet.toLocaleString("en-US")} match ${formatZec(res.amountZat)} ZEC and are joined to you by a thread.`
+      ? `${ready!.index.size.toLocaleString("en-US")} recent deposits as dots. ${res.anonymitySet.toLocaleString("en-US")} match ${formatZec(res.poolAmountZat)} ZEC and are joined to you by a thread.`
       : `${ready!.index.size.toLocaleString("en-US")} recent deposits as dots, spread over the last 30 days.`;
 
   return (
@@ -178,8 +179,8 @@ export function LivePool() {
           )}
           <div className="space-y-4">
             <p className="border-t border-line pt-4 text-sm leading-relaxed text-ink-muted">
-              A match is a deposit into a shielded pool in the last 30 days of exactly this amount, or up to 0.001 ZEC
-              more (what a fee would take off).
+              A match is a deposit into a shielded pool in the last 30 days of exactly this amount, or of this amount
+              plus a usual fee. What leaves the pool, fee included, is what the chain shows.
             </p>
             <button type="submit" disabled={!ready || !res} className="btn btn-fill w-full">
               See what to do

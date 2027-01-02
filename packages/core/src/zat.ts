@@ -27,6 +27,30 @@ export function parseZecToZat(input: string): ParseResult {
   return { ok: true, zat };
 }
 
+/** Above this a typed fee is taken for a slip: the largest fee on 442 sampled withdrawals was 0.002 ZEC (see match.ts). */
+export const MAX_FEE_ZAT = 1_000_000n;
+
+export type FeeParseResult = { ok: true; zat: bigint | null } | { ok: false; error: string };
+
+/**
+ * The optional "fee your wallet shows" field. Empty means unknown (null). Zero
+ * is allowed: it says the amount already includes the fee.
+ */
+export function parseFeeToZat(input: string): FeeParseResult {
+  const s = input.trim().replace(/\s+/g, "");
+  if (s === "") return { ok: true, zat: null };
+  if (/^0*(\.0*)?$/.test(s) && s !== ".") return { ok: true, zat: 0n };
+  const tooLarge = "That is too large for a network fee. Most withdrawals pay 0.00003 ZEC; check the number your wallet shows.";
+  const parsed = parseZecToZat(s);
+  if (!parsed.ok) {
+    if (parsed.error.includes("total ZEC supply")) return { ok: false, error: tooLarge };
+    // Zero was handled above, so what is left is a format problem: reword the amount's example for a fee.
+    return { ok: false, error: parsed.error.replace("for example 1.25", "for example 0.00003") };
+  }
+  if (parsed.zat > MAX_FEE_ZAT) return { ok: false, error: tooLarge };
+  return { ok: true, zat: parsed.zat };
+}
+
 /** Formats zatoshis as ZEC with trailing zeros trimmed (keeps at least one decimal). */
 export function formatZec(zat: bigint | number): string {
   const z = BigInt(zat);

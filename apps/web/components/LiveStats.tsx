@@ -53,7 +53,7 @@ export function StatsStrip() {
       <details className="explain mt-4 max-w-[72ch] text-ink-muted">
         <summary className="text-ink">What does &ldquo;stood out&rdquo; mean?</summary>
         <p className="mt-2 text-[15px] leading-relaxed">
-          A withdrawal stands out when only one or two deposits in the {back} days before it had the same amount, or the same plus a typical fee.
+          A withdrawal stands out when only one or two deposits in the {back} days before it had {p?.rule === "exact" ? "exactly the same amount" : "the same amount, or the same plus a typical fee"}.
           {fair ? ` Over the last ${fair.periodDays} days, comparing each withdrawal with the ${fair.lookbackDays} days before it, ${n(fair.standOut)} of ${n(fair.withdrawals)} stood out.` : ""} Such
           withdrawals may be linkable; this is a risk signal, not proof.
         </p>

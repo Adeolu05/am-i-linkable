@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkWithdrawal, crowdAround, FEE_BAND_ZAT, formatZec, pickCommonExample, pickRiskyExample, ShieldIndex, type ShieldEvent } from "./index";
+import { checkWithdrawal, crowdAround, formatZec, MATCH_SPAN_ZAT, pickCommonExample, pickRiskyExample, ShieldIndex, type ShieldEvent } from "./index";
 
 const NOW = Date.parse("2026-10-16T12:00:00Z");
 const H = 3_600_000;
@@ -13,7 +13,7 @@ const index = new ShieldIndex([...crowd, unique, ev(700_000_000, 24 * 20)]);
 describe("examples", () => {
   it("picks a risky example that really is high risk", () => {
     const p = pickRiskyExample(index, NOW, () => 0)!;
-    expect(p).toBe(512_345_678 - 15_000);
+    expect(p).toBe(512_345_678);
     const r = checkWithdrawal(BigInt(p), NOW, index);
     expect(r.kind === "result" && r.risk).toBe("high");
   });
@@ -38,14 +38,14 @@ describe("examples", () => {
     // The slow way: a full check of every recent deposit, newest first.
     const slow: number[] = [];
     for (const e of [...events].sort((a, b) => b.time - a.time)) {
-      const p = e.amountZat - 15_000;
+      const p = e.amountZat;
       const r = checkWithdrawal(BigInt(p), NOW, big);
       if (r.kind === "result" && r.risk === "high") slow.push(p);
       if (slow.length >= 5) break;
     }
     expect(slow).toHaveLength(5);
-    expect(slow.slice(0, 2)).toEqual([333_333_333 - 15_000, 333_333_333 - 15_000]);
-    expect(slow).not.toContain(444_444_444 - 15_000);
+    expect(slow.slice(0, 2)).toEqual([333_333_333, 333_333_333]);
+    expect(slow).not.toContain(444_444_444);
     for (let i = 0; i < 5; i++) expect(pickRiskyExample(big, NOW, () => i / 5)).toBe(slow[i]);
   });
 
@@ -57,12 +57,21 @@ describe("examples", () => {
 });
 
 describe("crowdAround", () => {
-  it("splits deposits into the matching zone and nearby ones", () => {
+  it("splits deposits into matching ones and nearby ones", () => {
     const c = crowdAround(index, 99_985_000, NOW);
     expect(c.inBand).toBe(30);
     expect(c.lo).toBeLessThan(99_985_000);
-    expect(c.hi).toBeGreaterThan(99_985_000 + FEE_BAND_ZAT);
+    expect(c.hi).toBeGreaterThan(99_985_000 + MATCH_SPAN_ZAT);
     expect(c.points.filter((p) => p.inBand)).toHaveLength(30);
+  });
+
+  it("matches only the amount and the amount plus a usual fee, not what lies between", () => {
+    const p = 300_000_000;
+    const idx = new ShieldIndex([ev(p, 1), ev(p + 3_000, 2), ev(p + 4_000, 3), ev(p + 15_000, 4), ev(p + 1, 5), ev(p + 10_000, 6), ev(p + 90_000, 7), ev(p - 3_000, 8)]);
+    const c = crowdAround(idx, p, NOW);
+    expect(c.inBand).toBe(4);
+    expect(c.nearby).toBe(4);
+    expect(c.points.filter((x) => x.inBand).map((x) => x.amountZat).sort((a, b) => a - b)).toEqual([p, p + 3_000, p + 4_000, p + 15_000]);
   });
 
   it("keeps the range in whole zatoshis, so it can be shown as ZEC", () => {

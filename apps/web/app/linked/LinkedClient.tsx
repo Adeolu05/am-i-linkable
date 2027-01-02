@@ -12,7 +12,6 @@ import {
   explainEvent,
   findInBucket,
   formatZec,
-  type BucketPlanInfo,
   type DecodedEvent,
   type Risk,
 } from "@ail/core";
@@ -20,13 +19,13 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Prompt } from "@/components/Prompt";
 import { Panel } from "@/components/Panel";
 import { RISK_TONE } from "@/lib/verdict";
-import { fetchAllBuckets, fetchBucket, formatMB, loadPlan, PlanChanged } from "@/lib/buckets";
+import { fetchAllBuckets, fetchBucket, formatMB, loadPlan, PlanChanged, type Plan } from "@/lib/buckets";
 import { requestMark, startedSince, useRequestLog } from "@/lib/requestLog";
 import { Netlog } from "../check/Netlog";
 
 type Outcome =
   | { kind: "explain"; message: string }
-  | { kind: "found"; address: string; fromTex?: string; events: DecodedEvent[] }
+  | { kind: "found"; address: string; fromTex?: string; events: DecodedEvent[]; rule?: "exact" }
   | { kind: "absent"; address: string; fromTex?: string };
 
 const RISK: Record<Risk, { label: string; text: string; border: string }> = {
@@ -51,13 +50,13 @@ function eventTitle(e: DecodedEvent): string {
 function adviceFor(e: DecodedEvent, risk: Risk): string | null {
   if (risk === "low") return null;
   if (e.direction === "unshield") return "Before withdrawing, check the amount on Before you move. Prefer a common amount, and leave more time after a matching deposit.";
-  return "Deposit common amounts, and avoid withdrawing the same amount (or the same minus a fee) soon after depositing.";
+  return "Deposit common amounts, and avoid withdrawing everything you deposited in one go soon after depositing: the amount leaving the pool would equal the amount that entered it.";
 }
 
 const fmtDate = (t: number) => new Date(t).toISOString().slice(0, 16).replace("T", " ") + " UTC";
 
 export function LinkedClient() {
-  const [plan, setPlan] = useState<BucketPlanInfo | null>(null);
+  const [plan, setPlan] = useState<Plan | null>(null);
   const [planError, setPlanError] = useState(false);
   const [input, setInput] = useState("");
   const [paranoid, setParanoid] = useState(false);
@@ -118,7 +117,7 @@ export function LinkedClient() {
               </>,
             );
           }
-          setOutcome(events ? { kind: "found", address: c.address, fromTex: c.fromTex, events } : { kind: "absent", address: c.address, fromTex: c.fromTex });
+          setOutcome(events ? { kind: "found", address: c.address, fromTex: c.fromTex, events, rule: current.rule } : { kind: "absent", address: c.address, fromTex: c.fromTex });
           break;
         } catch (err) {
           if (err instanceof PlanChanged && attempt === 0) {
@@ -228,7 +227,7 @@ function Report({ outcome, since }: { outcome: Outcome; since: number | null }) 
     );
   }
 
-  const verdicts = outcome.events.map((e) => ({ e, v: explainEvent(e) }));
+  const verdicts = outcome.events.map((e) => ({ e, v: explainEvent(e, outcome.rule) }));
   const overall = addressVerdict(outcome.events);
   const style = RISK[overall];
   const advice = [...new Set(verdicts.map(({ e, v }) => adviceFor(e, v.risk)).filter((a): a is string => a !== null))];

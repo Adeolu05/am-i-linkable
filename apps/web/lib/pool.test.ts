@@ -1,4 +1,4 @@
-import { checkWithdrawal, FEE_BAND_ZAT, ShieldIndex } from "@ail/core";
+import { checkWithdrawal, ShieldIndex } from "@ail/core";
 import { describe, expect, it } from "vitest";
 import { poolLayout, scatter } from "./pool";
 
@@ -9,19 +9,31 @@ const ev = (ageDays: number, amountZat: number, id: string) => ({ time: NOW - ag
 describe("poolLayout", () => {
   const index = new ShieldIndex([
     ev(0.5, 250_000_000, "aaaaaaaaaaaa"),
-    ev(3, 250_000_000 + FEE_BAND_ZAT, "bbbbbbbbbbbb"),
-    ev(5, 250_000_000 + FEE_BAND_ZAT + 1, "cccccccccccc"),
+    ev(3, 250_000_000, "bbbbbbbbbbbb"),
+    ev(5, 250_000_000 + 1, "cccccccccccc"),
     ev(12, 100_000_000, "dddddddddddd"),
     ev(40, 250_000_000, "eeeeeeeeeeee"),
+    ev(2, 400_003_000, "ffffffffffff"),
   ]);
 
   it("matches the same deposits the check counts, newest first", () => {
-    const l = poolLayout(index, NOW, 250_000_000);
     const r = checkWithdrawal(250_000_000n, NOW, index);
-    expect(r.kind === "result" && r.anonymitySet).toBe(3);
+    if (r.kind !== "result") throw new Error("expected a result");
+    const l = poolLayout(index, NOW, r.poolAmountZat);
+    expect(r.anonymitySet).toBe(3);
     expect(l.matches).toBe(3);
     expect(l.hits).toHaveLength(3);
     expect(l.hits[0]!.x).toBeGreaterThan(l.hits[1]!.x);
+  });
+
+  it("lights the deposit found by adding a usual fee, when that reading decides the result", () => {
+    const r = checkWithdrawal(400_000_000n, NOW, index);
+    if (r.kind !== "result") throw new Error("expected a result");
+    expect(r).toMatchObject({ anonymitySet: 1, feeZat: 3_000, poolAmountZat: 400_003_000 });
+    expect(poolLayout(index, NOW, r.poolAmountZat).matches).toBe(1);
+    // The amount as typed matches nothing, and a near miss is not lit.
+    expect(poolLayout(index, NOW, 400_000_000).matches).toBe(0);
+    expect(poolLayout(index, NOW, 250_000_001 - 1).matches).toBe(3);
   });
 
   it("stretches the frame instead of dropping matches when the data is older than 30 days", () => {
@@ -32,7 +44,7 @@ describe("poolLayout", () => {
 
   it("puts time across (now on the right) and keeps every dot inside the frame", () => {
     const l = poolLayout(index, NOW, null);
-    expect(l.idle).toHaveLength(5);
+    expect(l.idle).toHaveLength(6);
     expect(l.hits).toHaveLength(0);
     for (const p of l.idle) {
       expect(p.x).toBeGreaterThanOrEqual(0);

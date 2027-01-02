@@ -179,7 +179,7 @@ export class WindowMemory {
     const newest = shields.reduce((latest, s) => Math.max(latest, s.time), 0);
     return {
       shields: encodeShields(shields, { generatedAt, tipHeight, windowDays: RETENTION_DAYS }),
-      stats: { v: 2, generatedAt, tipHeight, windowDays: RETENTION_DAYS, newestDepositAt: newest > 0 ? new Date(newest).toISOString() : null, stats },
+      stats: { v: 2, rule: "exact", generatedAt, tipHeight, windowDays: RETENTION_DAYS, newestDepositAt: newest > 0 ? new Date(newest).toISOString() : null, stats },
       shieldCount: shields.length,
     };
   }

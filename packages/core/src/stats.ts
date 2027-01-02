@@ -1,8 +1,9 @@
 // Network-wide linkability stats for the home page "proof" strip.
 //
 // Computed by the collector from public events and shipped as aggregates only
-// (counts). Uses the same rule as checkWithdrawal: a withdrawal of P matches a
-// deposit X made *before* it when 0 <= X - P <= FEE_BAND_ZAT.
+// (counts). A withdrawal matches a deposit made *before* it when the two
+// amounts are exactly equal: both are pool-side amounts, so the withdrawal's
+// fee is already inside its amount (see match.ts).
 //
 // Fairness: we only hold the last WINDOW_DAYS (30) of deposits. A withdrawal
 // near the start of that window would have almost no earlier deposits to be
@@ -10,7 +11,7 @@
 // Every withdrawal is therefore compared with a fixed lookback that lies fully
 // inside our data, and withdrawals without that full lookback are not counted.
 
-import { COMMON_SET_SIZE, FEE_BAND_ZAT, WINDOW_DAYS } from "./match";
+import { COMMON_SET_SIZE, WINDOW_DAYS } from "./match";
 
 export interface TimedAmount {
   /** Unix milliseconds. */
@@ -65,12 +66,12 @@ function lowerBound(sorted: TimedAmount[], amount: number): number {
   return lo;
 }
 
-/** Matching deposits made in the `lookbackMs` before the withdrawal. */
+/** Deposits of exactly the withdrawal's amount made in the `lookbackMs` before it. */
 function crowdFor(byAmount: TimedAmount[], w: TimedAmount, lookbackMs: number): number {
   let crowd = 0;
   for (let i = lowerBound(byAmount, w.amountZat); i < byAmount.length; i++) {
     const d = byAmount[i]!;
-    if (d.amountZat - w.amountZat > FEE_BAND_ZAT) break;
+    if (d.amountZat !== w.amountZat) break;
     if (d.time < w.time && w.time - d.time <= lookbackMs) crowd++;
   }
   return crowd;
@@ -111,6 +112,13 @@ export function computeLinkStats(deposits: TimedAmount[], withdrawals: TimedAmou
 export interface StatsPayload {
   /** 2: fixed-lookback stats (`fair`); version 1 had a biased `last30d`. */
   v: 2;
+  /**
+   * How withdrawals were matched to deposits, here and in the address buckets
+   * written in the same cycle. "exact": equal pool-side amounts. Absent in
+   * files written before January 2027, which counted any deposit up to
+   * 100,000 zat above the withdrawal; the pages word their notes to fit.
+   */
+  rule?: "exact";
   generatedAt: string;
   tipHeight: number | null;
   windowDays: number;

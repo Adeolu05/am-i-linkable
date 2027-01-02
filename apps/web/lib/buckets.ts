@@ -12,12 +12,15 @@ export class PlanChanged extends Error {}
 const cache = new Map<string, BucketPayload>();
 
 /** The current bucket plan (from the public stats snapshot, identical for everyone). */
-export async function loadPlan(): Promise<BucketPlanInfo> {
+/** The bucket plan, with the matching rule the buckets' numbers were counted under (see StatsPayload.rule). */
+export type Plan = BucketPlanInfo & { rule?: "exact" };
+
+export async function loadPlan(): Promise<Plan> {
   const r = await fetch("/api/v1/stats", { cache: "no-cache" });
   if (!r.ok) throw new Error(String(r.status));
   const p = (await r.json()) as StatsPayload;
   if (!p.buckets) throw new Error("Address buckets are not available yet.");
-  return p.buckets;
+  return p.rule === "exact" ? { ...p.buckets, rule: "exact" } : p.buckets;
 }
 
 export const bucketPath = (bits: number, index: number) => `/api/v1/buckets/${bits}/${bucketId(index, bits)}`;

@@ -6,7 +6,7 @@
 // numbers. It never names a counterparty: no other address, no other txid, no
 // other amount. See docs/PRIVACY.md for why each field is safe to publish.
 
-import { FEE_BAND_ZAT, riskFor, WINDOW_DAYS, type Risk } from "./match";
+import { riskFor, WINDOW_DAYS, type Risk } from "./match";
 import type { Pool } from "./shields";
 import { toBase64, toHex } from "./sha256";
 
@@ -23,9 +23,9 @@ export interface LinkEventInput {
 
 export interface LinkInfo {
   /**
-   * Withdrawal: deposits made before it (within 30 days) whose amount could have
-   * funded it. Deposit: later withdrawals (within 30 days after it) its amount
-   * could have funded.
+   * Withdrawal: deposits of exactly its amount made before it (within 30 days).
+   * Deposit: later withdrawals (within 30 days after it) of exactly its amount.
+   * Both are pool-side amounts, so a withdrawal's fee is already inside it.
    */
   matches: number;
   /**
@@ -43,7 +43,7 @@ export interface LinkInfo {
   lookDays: number;
 }
 
-/** Linkability of every event, using the same rule as the "Before you move" checker. */
+/** Linkability of every event: exact amount matches, as in the "Before you move" checker. */
 export function computeLinkInfo(events: LinkEventInput[], now: number, dataStart = now - WINDOW_DAYS * DAY): Map<number, LinkInfo> {
   const lookback = WINDOW_DAYS * DAY;
   const deposits = events.filter((e) => e.direction === "shield" && e.time >= dataStart && e.time <= now).sort((a, b) => a.amountZat - b.amountZat);
@@ -67,7 +67,7 @@ export function computeLinkInfo(events: LinkEventInput[], now: number, dataStart
     const matched: LinkEventInput[] = [];
     for (let i = lower(w.amountZat); i < deposits.length; i++) {
       const d = deposits[i]!;
-      if (d.amountZat - w.amountZat > FEE_BAND_ZAT) break;
+      if (d.amountZat !== w.amountZat) break;
       if (d.time < w.time && w.time - d.time <= lookback) matched.push(d);
     }
     const newest = matched.reduce((t, d) => Math.max(t, d.time), -Infinity);
@@ -233,19 +233,24 @@ export function describeGap(minutes: number): string {
   return plural(Math.round(h / 24), "day");
 }
 
-export function explainEvent(e: DecodedEvent): EventVerdict {
+/**
+ * `rule` is the stats file's: "exact" when the numbers count equal amounts only,
+ * absent for files from before January 2027, which also counted deposits up to
+ * a fee band above the withdrawal.
+ */
+export function explainEvent(e: DecodedEvent, rule?: "exact"): EventVerdict {
   const partial = e.lookDays < WINDOW_DAYS ? ` (we could only compare it with the ${plural(e.lookDays, "day")} of data we hold ${e.direction === "unshield" ? "before" : "after"} it)` : "";
   if (e.direction === "unshield") {
     const gapMs = e.gapMinutes === null ? null : e.gapMinutes * 60_000;
     const risk = riskFor(e.matches, gapMs);
-    if (e.matches === 0) return { risk, headline: "No deposit matched this withdrawal", detail: `No deposit in the 30 days before it had this amount or this amount plus a typical fee${partial}.` };
+    if (e.matches === 0) return { risk, headline: "No deposit matched this withdrawal", detail: `No deposit in the 30 days before it had ${rule === "exact" ? "exactly this amount" : "this amount or this amount plus a typical fee"}${partial}.` };
     const when = e.gapMinutes === null ? "" : ` The closest was made about ${describeGap(e.gapMinutes)} before it.`;
     if (risk === "high") return { risk, headline: `Only ${plural(e.matches, "deposit")} matched this withdrawal: may be linkable`, detail: `Its amount matches so few earlier deposits that it may be linkable to ${e.matches === 1 ? "that deposit" : "one of them"}.${when}${partial}` };
     if (risk === "medium") return { risk, headline: `${plural(e.matches, "deposit")} matched this withdrawal: may be linkable`, detail: `A small crowd or a long gap weakens the link, but it may still be linkable.${when}${partial}` };
     return { risk, headline: `${plural(e.matches, "deposit")} matched: it blends in`, detail: `Many earlier deposits could have funded it, so it blends into a crowd.${when}${partial}` };
   }
   if (e.matches === 0 || e.crowd === null) {
-    return { risk: "low", headline: "No later withdrawal matched this deposit (so far)", detail: `No withdrawal since then had a matching amount${partial}. A future withdrawal of a similar amount could still match it.` };
+    return { risk: "low", headline: "No later withdrawal matched this deposit (so far)", detail: `No withdrawal since then had a matching amount${partial}. A future withdrawal of ${rule === "exact" ? "the same" : "a similar"} amount could still match it.` };
   }
   const gapMs = e.gapMinutes === null ? null : e.gapMinutes * 60_000;
   const risk = riskFor(e.crowd, gapMs);
