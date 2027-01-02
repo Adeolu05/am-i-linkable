@@ -204,9 +204,13 @@ export function viewsFor(index: ShieldIndex, p: number, now: number, feeZat: num
 /**
  * The view that decides a result: the riskiest one. Between equally risky
  * views the smaller crowd wins, then the newer deposit, then the smaller fee.
- * When every view is low, a view with a crowd is shown before an empty one.
+ * When every view is low nothing needs a warning, so the amount as typed is
+ * shown if it has a crowd of its own (the plainest true statement about it),
+ * and otherwise a view with a crowd before an empty one.
  */
 export function decidingView(views: PoolSideView[]): PoolSideView {
+  const typed = views[0];
+  if (typed && typed.feeZat === 0 && typed.count >= COMMON_SET_SIZE && views.every((v) => v.risk === "low")) return typed;
   const crowd = (v: PoolSideView) => (v.count === 0 ? Infinity : v.count);
   return [...views].sort(
     (a, b) =>

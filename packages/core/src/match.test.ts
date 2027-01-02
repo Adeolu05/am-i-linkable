@@ -120,6 +120,13 @@ describe("checkWithdrawal", () => {
     expect(r.reasons.join(" ")).toMatch(/3 hours ago/);
   });
 
+  it("a common amount is described as typed when a smaller crowd sits one fee above it", () => {
+    const many = (amount: number, n: number) => Array.from({ length: n }, (_, i) => shield(amount, (i + 1) * HOUR));
+    const r = result(41_652_468, [...noise, ...many(41_652_468, 54), ...many(41_656_468, 20)]);
+    expect(r).toMatchObject({ risk: "low", anonymitySet: 54, feeZat: 0, poolAmountZat: 41_652_468 });
+    expect(r.reasons).toEqual(["54 recent deposits are exactly 0.41652468 ZEC, so a withdrawal of this size blends in with many others."]);
+  });
+
   it("a common amount is low", () => {
     const common = 99_985_000;
     const crowd = Array.from({ length: 40 }, (_, i) => shield(common, (i + 1) * HOUR));
@@ -354,6 +361,10 @@ describe("views of a planned amount", () => {
     expect(decidingView([v(0, 1, DAY), v(3_000, 1, HOUR)]).feeZat).toBe(3_000); // same crowd: the newer deposit
     expect(decidingView([v(0, 0, null), v(3_000, 12, HOUR), v(4_000, 40, HOUR)]).feeZat).toBe(3_000); // all low: the smallest real crowd
     expect(decidingView([v(0, 0, null), v(3_000, 0, null)]).feeZat).toBe(0);
+    // All low and the amount as typed has a crowd of its own: say that, not the smaller crowd one fee up.
+    expect(decidingView([v(0, 54, HOUR), v(3_000, 0, null), v(4_000, 20, HOUR)]).feeZat).toBe(0);
+    // But a risky reading still decides, whatever the crowd as typed.
+    expect(decidingView([v(0, 54, HOUR), v(4_000, 2, HOUR)]).feeZat).toBe(4_000);
   });
 });
 
